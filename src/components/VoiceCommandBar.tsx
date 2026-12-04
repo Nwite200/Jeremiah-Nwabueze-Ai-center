@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import { Mic, MicOff, Send, Sparkles, X } from 'lucide-react';
+import { Mic, MicOff, Send, X } from 'lucide-react';
 
 interface QueuedTaskPreview {
   id: string;
@@ -13,10 +13,8 @@ interface QueuedTaskPreview {
 }
 
 const EXAMPLE_COMMANDS = [
-  'Check my Elpis Property project and fix the issue with the payment page.',
+  'Check my Elpis Property project and fix the payment page issue.',
   'Prepare my LinkedIn posts for the next seven days.',
-  'Join my mentoring session as my AI assistant and teach the approved JavaScript lesson if I am unavailable.',
-  'Attend the project meeting, introduce yourself as my AI representative, and prepare a report.',
   'Give me a summary of what you completed today.',
 ];
 
@@ -46,9 +44,7 @@ export function VoiceCommandBar({
   }, [externalCommandSeed]);
 
   useEffect(() => {
-    if (targetAgent) {
-      inputRef.current?.focus();
-    }
+    if (targetAgent) inputRef.current?.focus();
   }, [targetAgent]);
 
   function startVoiceInput() {
@@ -59,7 +55,7 @@ export function VoiceCommandBar({
       (window as unknown as { webkitSpeechRecognition?: new () => unknown }).webkitSpeechRecognition;
 
     if (!SpeechRecognitionCtor) {
-      setError('Voice recognition is unavailable in this browser. Type your command below.');
+      setError('Voice recognition is unavailable in this browser. Type the command instead.');
       return;
     }
 
@@ -86,11 +82,9 @@ export function VoiceCommandBar({
     };
     recognition.onerror = () => {
       setListening(false);
-      setError('Could not capture audio. Please type your command.');
+      setError('Could not capture audio. Type the command instead.');
     };
-    recognition.onend = () => {
-      setListening(false);
-    };
+    recognition.onend = () => setListening(false);
     recognition.start();
   }
 
@@ -126,169 +120,89 @@ export function VoiceCommandBar({
   }
 
   return (
-    <section
-      className="cc-bezel"
-      aria-label="Executive Voice and Text Command Core"
-      style={{ boxShadow: 'var(--glow-violet)' }}
-    >
-      <div className="cc-bezel-inner">
-        <div
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            flexWrap: 'wrap',
-            gap: 10,
-            marginBottom: 14,
-          }}
-        >
-          <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-            <button
-              type="button"
-              onClick={startVoiceInput}
-              aria-label={listening ? 'Voice listening active' : 'Tap to speak voice command'}
-              style={{
-                width: 46,
-                height: 46,
-                borderRadius: 999,
-                border: '1.5px solid rgba(196, 181, 253, 0.5)',
-                background: listening
-                  ? 'linear-gradient(135deg, #ef4444, #a855f7)'
-                  : 'linear-gradient(135deg, #2563eb, #6366f1 55%, #a855f7)',
-                boxShadow: listening
-                  ? '0 0 28px rgba(239, 68, 68, 0.55)'
-                  : '0 0 26px rgba(99, 102, 241, 0.55)',
-                display: 'grid',
-                placeItems: 'center',
-                cursor: 'pointer',
-                color: '#fff',
-                flexShrink: 0,
-              }}
-            >
-              {listening ? <MicOff size={18} strokeWidth={1.6} /> : <Mic size={18} strokeWidth={1.6} />}
-            </button>
-            <div>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                <Sparkles size={14} strokeWidth={1.5} color="#38BDF8" />
-                <h2 style={{ margin: 0, fontSize: 15, fontWeight: 700 }}>
-                  {listening ? 'Listening... Speak Now' : 'Voice & Text Command Core'}
-                </h2>
-              </div>
-              <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>
-                Tap the orbital mic or type to dispatch across the six agents
-              </div>
-            </div>
-          </div>
-
-          <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-            {targetAgent && (
-              <span className="cc-pill cc-pill-violet">
-                Target: {targetAgent.code}
-                {onClearTargetAgent && (
-                  <button
-                    type="button"
-                    onClick={onClearTargetAgent}
-                    aria-label="Clear targeted agent"
-                    style={{
-                      background: 'none',
-                      border: 'none',
-                      padding: 0,
-                      display: 'inline-flex',
-                      cursor: 'pointer',
-                    }}
-                  >
-                    <X size={12} />
-                  </button>
-                )}
-              </span>
-            )}
-            <span className="cc-pill cc-pill-accent" style={{ fontSize: 11 }}>
-              Durable Queue
+    <section className="cc-command-dock cc-rise" aria-label="Command dispatch">
+      <div className="cc-command-top">
+        <div>
+          <p className="cc-panel-eyebrow">Dispatch</p>
+          <h2 className="cc-command-title">Tell the command centre what matters now.</h2>
+        </div>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+          {targetAgent && (
+            <span className="cc-command-target">
+              Routed to {targetAgent.code}
+              {onClearTargetAgent && (
+                <button type="button" onClick={onClearTargetAgent} aria-label="Clear targeted agent">
+                  <X size={12} />
+                </button>
+              )}
             </span>
-          </div>
+          )}
+          <span className="cc-command-hint">Durable queue · approval-gated</span>
+        </div>
+      </div>
+
+      <form onSubmit={submitCommand}>
+        <div className="cc-command-row">
+          <button
+            type="button"
+            className="cc-mic"
+            data-listening={listening}
+            onClick={startVoiceInput}
+            aria-label={listening ? 'Listening' : 'Speak a command'}
+          >
+            {listening ? <MicOff size={18} strokeWidth={1.5} /> : <Mic size={18} strokeWidth={1.5} />}
+          </button>
+          <input
+            ref={inputRef}
+            type="text"
+            className="cc-input"
+            value={commandText}
+            onChange={(e) => setCommandText(e.target.value)}
+            placeholder={
+              targetAgent
+                ? `Command ${targetAgent.name}...`
+                : 'What should the six departments handle next?'
+            }
+            aria-label="Command input"
+          />
+          <button
+            type="submit"
+            className="cc-btn cc-btn-primary"
+            disabled={submitting || commandText.trim().length < 3}
+          >
+            <span>{submitting ? 'Dispatching' : 'Dispatch'}</span>
+            <span className="cc-send-icon">
+              <Send size={14} strokeWidth={1.6} />
+            </span>
+          </button>
         </div>
 
-        <form onSubmit={submitCommand} style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-          <div style={{ display: 'flex', gap: 8, alignItems: 'stretch' }}>
-            <input
-              ref={inputRef}
-              type="text"
-              className="cc-input"
-              value={commandText}
-              onChange={(e) => setCommandText(e.target.value)}
-              placeholder={
-                targetAgent
-                  ? `Command ${targetAgent.name}...`
-                  : 'Command Work, Brand, Meetings, Academy, Assistant, or Reports...'
-              }
-              aria-label="Command input"
-            />
+        <div className="cc-command-examples">
+          {EXAMPLE_COMMANDS.map((sample) => (
             <button
-              type="submit"
-              className="cc-btn cc-btn-primary"
-              disabled={submitting || commandText.trim().length < 3}
+              key={sample}
+              type="button"
+              className="cc-command-example"
+              onClick={() => setCommandText(sample)}
             >
-              <Send size={14} strokeWidth={1.6} />
-              <span>{submitting ? 'Queuing' : 'Dispatch'}</span>
+              {sample.length > 62 ? `${sample.slice(0, 59)}…` : sample}
             </button>
-          </div>
+          ))}
+        </div>
+      </form>
 
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
-            {EXAMPLE_COMMANDS.slice(0, 3).map((sample) => (
-              <button
-                key={sample}
-                type="button"
-                onClick={() => setCommandText(sample)}
-                style={{
-                  background: 'rgba(13, 24, 50, 0.72)',
-                  border: '1px solid var(--border-subtle)',
-                  borderRadius: 999,
-                  padding: '5px 11px',
-                  fontSize: 11.5,
-                  color: 'var(--text-secondary)',
-                  cursor: 'pointer',
-                  textAlign: 'left',
-                }}
-              >
-                {sample.length > 56 ? `${sample.slice(0, 53)}...` : sample}
-              </button>
-            ))}
-          </div>
-        </form>
+      {error && (
+        <div role="alert" className="cc-inline-alert">
+          {error}
+        </div>
+      )}
 
-        {error && (
-          <div
-            role="alert"
-            style={{
-              marginTop: 10,
-              padding: '9px 12px',
-              borderRadius: 12,
-              background: 'var(--danger-soft)',
-              color: 'var(--danger)',
-              fontSize: 13,
-            }}
-          >
-            {error}
-          </div>
-        )}
-
-        {queuedTask && (
-          <div
-            className="cc-card-elevated"
-            style={{ marginTop: 12, display: 'flex', flexDirection: 'column', gap: 6 }}
-          >
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
-              <span style={{ fontSize: 13, fontWeight: 600 }}>
-                Dispatched to <span className="mono">{queuedTask.agentCode}</span>
-              </span>
-              <span className="cc-pill cc-pill-ok mono">{queuedTask.status}</span>
-            </div>
-            <div style={{ fontSize: 12.5, color: 'var(--text-secondary)' }}>
-              Plan: {queuedTask.steps.map((s) => s.title).join(' → ')}
-            </div>
-          </div>
-        )}
-      </div>
+      {queuedTask && (
+        <div className="cc-command-result">
+          <b>Queued with {queuedTask.agentCode}</b> · {queuedTask.status} · Plan:{' '}
+          {queuedTask.steps.map((step) => step.title).join(' → ')}
+        </div>
+      )}
     </section>
   );
 }

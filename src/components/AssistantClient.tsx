@@ -159,7 +159,7 @@ export function AssistantClient({
         <section className="cc-card">
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-              <Cpu size={16} strokeWidth={1.4} color="#38BDF8" />
+              <Cpu size={16} strokeWidth={1.4} color="var(--accent)" />
               <h2 style={{ margin: 0, fontSize: 15, fontWeight: 700 }}>Execution History &amp; Logs</h2>
             </div>
             <button type="button" className="cc-btn" style={{ minHeight: 32, fontSize: 12 }} onClick={refreshTasks}>
@@ -265,7 +265,7 @@ export function AssistantClient({
         <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
           <section className="cc-card">
             <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 10 }}>
-              <Brain size={16} strokeWidth={1.4} color="#A855F7" />
+              <Brain size={16} strokeWidth={1.4} color="var(--accent-violet)" />
               <h2 style={{ margin: 0, fontSize: 15, fontWeight: 700 }}>Persistent Agent Memory</h2>
             </div>
 
@@ -337,7 +337,7 @@ export function AssistantClient({
 
           <section className="cc-card">
             <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 10 }}>
-              <KeyRound size={16} strokeWidth={1.4} color="#34D399" />
+              <KeyRound size={16} strokeWidth={1.4} color="var(--ok)" />
               <h2 style={{ margin: 0, fontSize: 15, fontWeight: 700 }}>AI Provider Adapters (Zero-Budget Enforced)</h2>
             </div>
 

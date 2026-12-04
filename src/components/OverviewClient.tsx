@@ -4,8 +4,7 @@ import { useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import {
-  Activity,
-  Bot,
+  ArrowUpRight,
   CalendarClock,
   CheckCircle2,
   Code2,
@@ -14,7 +13,6 @@ import {
   Mail,
   PenTool,
   ShieldAlert,
-  Sparkles,
   Video,
 } from 'lucide-react';
 import type { OverviewSnapshot } from '@/lib/dashboard/service';
@@ -23,42 +21,42 @@ import { VoiceCommandBar } from './VoiceCommandBar';
 
 const QUICK_AI_TOOLS = [
   {
-    label: 'Code Fix',
+    label: 'Fix code',
     agentCode: 'work-agent',
     agentName: 'AI Work & Software Engineering Agent',
     prompt: 'Inspect active project repository, run tests, and prepare a fix PR.',
     icon: 'code',
   },
   {
-    label: 'Draft Post',
+    label: 'Draft content',
     agentCode: 'brand-agent',
     agentName: 'AI Personal Brand & Social Media Agent',
     prompt: 'Prepare LinkedIn and Instagram thought-leadership posts from verified brand memory.',
     icon: 'pen',
   },
   {
-    label: 'Meet Brief',
+    label: 'Brief a meeting',
     agentCode: 'meeting-agent',
     agentName: 'AI Meeting & Virtual Representation Agent',
     prompt: 'Prepare pre-meeting briefing notes and talking points for my next scheduled meeting.',
     icon: 'video',
   },
   {
-    label: 'Teach Lesson',
+    label: 'Teach a lesson',
     agentCode: 'academy-agent',
     agentName: 'AI Academy & Mentorship Agent',
     prompt: 'Prepare today’s approved mentorship lesson plan, exercises, and quiz.',
     icon: 'academy',
   },
   {
-    label: 'Triage Inbox',
+    label: 'Triage inbox',
     agentCode: 'assistant-agent',
     agentName: 'AI Personal Assistant Agent',
     prompt: 'Review priority action items, upcoming engagements, and schedule reminders.',
     icon: 'mail',
   },
   {
-    label: 'Daily Audit',
+    label: 'Daily audit',
     agentCode: 'intelligence-agent',
     agentName: 'AI Intelligence, Monitoring & Reporting Agent',
     prompt: 'Compile today’s executive summary, quota telemetry, and completed work report.',
@@ -67,29 +65,48 @@ const QUICK_AI_TOOLS = [
 ] as const;
 
 function ToolIcon({ icon }: { icon: string }) {
-  const sw = 1.4;
+  const props = { size: 14, strokeWidth: 1.4, color: 'currentColor' };
   switch (icon) {
     case 'code':
-      return <Code2 size={16} strokeWidth={sw} color="#38BDF8" />;
+      return <Code2 {...props} />;
     case 'pen':
-      return <PenTool size={16} strokeWidth={sw} color="#A855F7" />;
+      return <PenTool {...props} />;
     case 'video':
-      return <Video size={16} strokeWidth={sw} color="#38BDF8" />;
+      return <Video {...props} />;
     case 'academy':
-      return <GraduationCap size={16} strokeWidth={sw} color="#34D399" />;
+      return <GraduationCap {...props} />;
     case 'mail':
-      return <Mail size={16} strokeWidth={sw} color="#FBBF24" />;
+      return <Mail {...props} />;
     default:
-      return <FileBarChart2 size={16} strokeWidth={sw} color="#818CF8" />;
+      return <FileBarChart2 {...props} />;
   }
+}
+
+function taskTone(status: string): 'completed' | 'active' | 'failed' {
+  if (status === 'completed') return 'completed';
+  if (status === 'failed' || status === 'cancelled') return 'failed';
+  return 'active';
+}
+
+function formatTime(value: string): string {
+  return new Intl.DateTimeFormat('en-NG', {
+    timeZone: 'Africa/Lagos',
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: false,
+  }).format(new Date(value));
 }
 
 export function OverviewClient({
   initialSnapshot,
   ownerFirstName,
+  greeting,
+  todayLabel,
 }: {
   initialSnapshot: OverviewSnapshot;
   ownerFirstName: string;
+  greeting: string;
+  todayLabel: string;
 }) {
   const router = useRouter();
   const [snapshot, setSnapshot] = useState(initialSnapshot);
@@ -123,126 +140,181 @@ export function OverviewClient({
 
   const totalTasks =
     snapshot.tasks.active + snapshot.tasks.completed + snapshot.tasks.failed + snapshot.tasks.awaitingApproval;
-  const completionPct =
-    totalTasks > 0 ? Math.round((snapshot.tasks.completed / totalTasks) * 100) : 100;
-  const ringCircumference = 2 * Math.PI * 26;
-  const ringOffset = ringCircumference * (1 - completionPct / 100);
+  const completionPct = totalTasks > 0 ? Math.round((snapshot.tasks.completed / totalTasks) * 100) : 0;
+  const budgetPct =
+    snapshot.budget.monthlyLimitNgn > 0
+      ? Math.min(100, Math.round((snapshot.budget.currentMonthSpendNgn / snapshot.budget.monthlyLimitNgn) * 100))
+      : 0;
+
+  const todayItems = [
+    ...snapshot.meetings.upcomingItems.map((meeting) => ({
+      id: `meeting-${meeting.id}`,
+      time: formatTime(meeting.startsAt),
+      title: meeting.title,
+      sub: `${meeting.platform.replace(/_/g, ' ')} · ${meeting.mode}`,
+      tone: 'meeting' as const,
+    })),
+    ...snapshot.academy.upcomingClasses.map((session) => ({
+      id: `class-${session.id}`,
+      time: formatTime(session.scheduledAt),
+      title: session.courseTitle,
+      sub: `Academy · ${session.mode.replace(/_/g, ' ')}`,
+      tone: 'academy' as const,
+    })),
+  ].sort((a, b) => a.time.localeCompare(b.time));
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
-      {/* 3-Column Luxury Blended Cockpit */}
-      <div className="cc-cockpit-grid">
-        {/* LEFT COLUMN (Image 1 Personal Context, AI Tools, Shortcuts & Connected Infra) */}
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-          <section className="cc-bezel">
-            <div className="cc-bezel-inner">
-              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 10 }}>
-                <span className="cc-pill cc-pill-accent" style={{ fontSize: 10 }}>
-                  EXECUTIVE DESK
-                </span>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 3, height: 20 }} aria-hidden="true">
-                  {[0, 0.2, 0.4, 0.15, 0.35].map((delay, i) => (
-                    <span
-                      key={i}
-                      className="cc-wave-bar"
-                      style={{ animationDelay: `${delay}s` }}
-                    />
-                  ))}
-                </div>
-              </div>
-              <h1 style={{ margin: 0, fontSize: 22, fontWeight: 700, letterSpacing: '-0.02em' }}>
-                Hello, {ownerFirstName}
-              </h1>
-              <p style={{ margin: '4px 0 14px', fontSize: 13, color: 'var(--text-secondary)' }}>
-                What would you like your six interconnected AI departments to accomplish today?
-              </p>
+    <div className="cc-dash">
+      <section className="cc-dash-hero cc-rise">
+        <div className="cc-dash-hero-main">
+          <p className="cc-eyebrow">
+            <span className="cc-live-dot" />
+            {todayLabel} · Lagos · {snapshot.workerStatus.online ? 'Worker online' : 'Worker standby'}
+          </p>
+          <h1 className="cc-dash-title">
+            {greeting}, {ownerFirstName}.
+            <em>Here is the state of the work.</em>
+          </h1>
+          <p className="cc-dash-lede">
+            Six departments share one verified memory, one budget, and one approval gate. Choose a
+            department below or dispatch a command — every operation is planned, logged, and
+            executed by the durable worker.
+          </p>
 
-              <div style={{ fontSize: 11, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.09em', color: 'var(--text-muted)', marginBottom: 8 }}>
-                Quick AI Tools
-              </div>
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 8 }}>
-                {QUICK_AI_TOOLS.map((tool) => (
-                  <button
-                    key={tool.label}
-                    type="button"
-                    onClick={() => {
-                      setTargetAgent({ code: tool.agentCode, name: tool.agentName });
-                      setCommandSeed({ text: tool.prompt, nonce: Date.now() });
-                    }}
-                    className="cc-card-elevated"
-                    style={{
-                      display: 'flex',
-                      alignItems: 'center',
-                      gap: 8,
-                      padding: '10px 10px',
-                      cursor: 'pointer',
-                      textAlign: 'left',
-                    }}
-                  >
-                    <ToolIcon icon={tool.icon} />
-                    <span style={{ fontSize: 12.5, fontWeight: 600 }}>{tool.label}</span>
-                  </button>
-                ))}
-              </div>
-            </div>
-          </section>
-
-          <section className="cc-card">
-            <div style={{ fontSize: 11, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.09em', color: 'var(--text-muted)', marginBottom: 10 }}>
-              Smart Shortcuts
-            </div>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-              {[
-                { label: 'My Projects & Repos', meta: `${snapshot.projects.totalCount} active · ${snapshot.projects.activeDeploymentsCount} deploys`, href: '/projects' },
-                { label: 'Content & Social Studio', meta: `${snapshot.social.scheduledPostsCount} scheduled · ${snapshot.social.publishedPostsCount} published`, href: '/content-studio' },
-                { label: 'AI Academy & Classroom', meta: `${snapshot.academy.upcomingClassesCount} upcoming · ${snapshot.academy.studentProgressAlertsCount} alerts`, href: '/academy' },
-                { label: 'Executive Daily Reports', meta: 'Work, brand, meetings & budget', href: '/reports' },
-              ].map((sc) => (
-                <Link
-                  key={sc.href}
-                  href={sc.href}
-                  className="cc-card-elevated"
-                  style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '10px 12px' }}
-                >
-                  <div>
-                    <div style={{ fontSize: 13, fontWeight: 600 }}>{sc.label}</div>
-                    <div style={{ fontSize: 11.5, color: 'var(--text-muted)' }}>{sc.meta}</div>
-                  </div>
-                  <Sparkles size={14} strokeWidth={1.4} color="#38BDF8" />
-                </Link>
-              ))}
-            </div>
-          </section>
-
-          <section className="cc-card">
-            <div style={{ fontSize: 11, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.09em', color: 'var(--text-muted)', marginBottom: 10 }}>
-              Connected Infrastructure
-            </div>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: 12.5 }}>
-                <span>PostgreSQL 16 Core</span>
-                <span className="cc-pill cc-pill-ok">Connected</span>
-              </div>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: 12.5 }}>
-                <span>Cloud Worker</span>
-                <span className={`cc-pill ${snapshot.workerStatus.online ? 'cc-pill-ok' : 'cc-pill-warn'}`}>
-                  {snapshot.workerStatus.online ? 'Online' : 'Standby'}
-                </span>
-              </div>
-              {snapshot.aiProviders.map((prov) => (
-                <div key={prov.slug} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: 12.5 }}>
-                  <span>{prov.slug.toUpperCase()} Adapter</span>
-                  <span className={`cc-pill ${prov.isEnabled ? 'cc-pill-ok' : ''}`}>
-                    {prov.isEnabled ? 'Active' : prov.isFreeTierEligible ? 'Free Slot' : 'Blocked ₦0'}
-                  </span>
-                </div>
-              ))}
-            </div>
-          </section>
+          <div className="cc-dash-quick" aria-label="Quick department commands">
+            {QUICK_AI_TOOLS.map((tool) => (
+              <button
+                key={tool.label}
+                type="button"
+                className="cc-quick-action"
+                onClick={() => {
+                  setTargetAgent({ code: tool.agentCode, name: tool.agentName });
+                  setCommandSeed({ text: tool.prompt, nonce: Date.now() });
+                }}
+              >
+                <ToolIcon icon={tool.icon} />
+                <span>{tool.label}</span>
+              </button>
+            ))}
+          </div>
         </div>
 
-        {/* CENTER HERO STAGE (Image 2 Orbital Agent Interconnection + Image 1 Voice Core) */}
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 18, minWidth: 0 }}>
+        <aside className="cc-dash-rail" aria-label="Operating summary">
+          <div className="cc-rail-stat">
+            <span className="cc-rail-label">
+              Open operations
+              <CheckCircle2 size={12} strokeWidth={1.4} color="var(--ok)" />
+            </span>
+            <div className="cc-rail-value">
+              {snapshot.tasks.active}
+              <small>{snapshot.tasks.completed} completed</small>
+            </div>
+            <div className="cc-rail-sub">{snapshot.tasks.failed} failed attempts on record</div>
+          </div>
+          <div className="cc-rail-stat">
+            <span className="cc-rail-label">Approval gate</span>
+            <div className="cc-rail-value">
+              {snapshot.approvals.pendingCount}
+              <small>{snapshot.tasks.awaitingApproval} tasks paused</small>
+            </div>
+            <div className="cc-rail-sub">Financial, production, and Level 2 actions</div>
+          </div>
+          <div className="cc-rail-stat">
+            <span className="cc-rail-label">Monthly spend · NGN</span>
+            <div className="cc-rail-value">
+              {snapshot.budget.currentMonthSpendNgn.toLocaleString('en-NG')}
+              <small>cap {snapshot.budget.monthlyLimitNgn.toLocaleString('en-NG')}</small>
+            </div>
+            <div className="cc-rail-sub">No silent charges permitted</div>
+          </div>
+        </aside>
+      </section>
+
+      <div id="command">
+        <VoiceCommandBar
+          onTaskQueued={refreshOverview}
+          targetAgent={targetAgent}
+          onClearTargetAgent={() => setTargetAgent(null)}
+          externalCommandSeed={commandSeed}
+        />
+      </div>
+
+      <section className="cc-metric-band cc-rise" aria-label="Key metrics">
+        <div className="cc-metric">
+          <div className="cc-metric-label">Completed operations</div>
+          <div className="cc-metric-value">{snapshot.tasks.completed}</div>
+          <div className="cc-metric-sub">{completionPct}% of all recorded work</div>
+        </div>
+        <div className="cc-metric">
+          <div className="cc-metric-label">AI requests today</div>
+          <div className="cc-metric-value">{snapshot.aiUsage.requestsToday}</div>
+          <div className="cc-metric-sub">
+            {snapshot.aiUsage.tokensToday.toLocaleString('en-NG')} tokens processed
+          </div>
+        </div>
+        <div className="cc-metric">
+          <div className="cc-metric-label">Scheduled content</div>
+          <div className="cc-metric-value">{snapshot.social.scheduledPostsCount}</div>
+          <div className="cc-metric-sub">
+            {snapshot.social.publishedPostsCount} published · {snapshot.social.connectedAccountsCount} channels
+          </div>
+        </div>
+        <div className="cc-metric">
+          <div className="cc-metric-label">Active projects</div>
+          <div className="cc-metric-value">{snapshot.projects.totalCount}</div>
+          <div className="cc-metric-sub">
+            {snapshot.projects.activeDeploymentsCount} deployments · {snapshot.projects.pendingProdApprovalsCount} prod gates
+          </div>
+        </div>
+      </section>
+
+      <div className="cc-dash-grid">
+        <div className="cc-dash-col">
+          <section className="cc-panel cc-rise" aria-label="Recent operations">
+            <div className="cc-panel-head">
+              <div>
+                <p className="cc-panel-eyebrow">Operations ledger</p>
+                <h2 className="cc-panel-title">What the departments are doing</h2>
+              </div>
+              <Link className="cc-panel-link" href="/assistant">
+                Full execution log <ArrowUpRight size={12} strokeWidth={1.5} />
+              </Link>
+            </div>
+
+            {snapshot.recentTasks.length === 0 ? (
+              <p className="cc-empty">
+                No operations recorded yet. Dispatch a command above or route work from a department
+                below. The worker will pick it up from the PostgreSQL queue.
+              </p>
+            ) : (
+              <div className="cc-task-list">
+                {snapshot.recentTasks.map((task) => (
+                  <div key={task.id} className="cc-task-row">
+                    <span className="cc-status-dot" data-status={taskTone(task.status)} />
+                    <div style={{ minWidth: 0 }}>
+                      <div className="cc-task-title">{task.title}</div>
+                      <div className="cc-task-sub">
+                        {task.category.replace(/_/g, ' ')} · {task.currentStep ?? 'Queued for the worker'}
+                      </div>
+                    </div>
+                    <span className="cc-task-state">{task.status.replace(/_/g, ' ')}</span>
+                  </div>
+                ))}
+              </div>
+            )}
+
+            <div style={{ marginTop: 18 }}>
+              <div className="cc-progress">
+                <span style={{ width: `${completionPct}%` }} />
+              </div>
+              <div className="cc-progress-legend">
+                <span>{snapshot.tasks.completed} completed</span>
+                <span>{snapshot.tasks.active} active</span>
+                <span>{snapshot.tasks.failed} failed</span>
+              </div>
+            </div>
+          </section>
+
           <AgentInterconnectionMap
             nodes={snapshot.agentNetwork.nodes}
             edges={snapshot.agentNetwork.edges}
@@ -252,185 +324,41 @@ export function OverviewClient({
             pendingApprovalsTotal={snapshot.approvals.pendingCount}
             onSelectAgentForCommand={(code, name) => setTargetAgent({ code, name })}
           />
-
-          <VoiceCommandBar
-            onTaskQueued={refreshOverview}
-            targetAgent={targetAgent}
-            onClearTargetAgent={() => setTargetAgent(null)}
-            externalCommandSeed={commandSeed}
-          />
-
-          <section className="cc-card" aria-label="Durable Background Tasks">
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                <Bot size={16} strokeWidth={1.4} color="#38BDF8" />
-                <h2 style={{ margin: 0, fontSize: 15, fontWeight: 700 }}>
-                  Live Interconnected Task Stream
-                </h2>
-              </div>
-              <span className="cc-pill mono">{snapshot.recentTasks.length} recent</span>
-            </div>
-
-            {snapshot.recentTasks.length === 0 ? (
-              <p style={{ margin: 0, fontSize: 13, color: 'var(--text-secondary)' }}>
-                No tasks queued yet. Select any department node in the Orbital Constellation or speak/type a command above.
-              </p>
-            ) : (
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-                {snapshot.recentTasks.map((task) => (
-                  <div
-                    key={task.id}
-                    className="cc-card-elevated"
-                    style={{
-                      display: 'flex',
-                      justifyContent: 'space-between',
-                      alignItems: 'center',
-                      gap: 12,
-                      flexWrap: 'wrap',
-                    }}
-                  >
-                    <div style={{ minWidth: 180 }}>
-                      <div style={{ fontSize: 13.5, fontWeight: 600 }}>{task.title}</div>
-                      <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>
-                        {task.category} · {task.currentStep ?? 'Queued'}
-                      </div>
-                    </div>
-                    <span className="cc-pill mono">{task.status}</span>
-                  </div>
-                ))}
-              </div>
-            )}
-          </section>
         </div>
 
-        {/* RIGHT COLUMN (Image 1 AI Insights, Budget Telemetry, Schedule & Approvals) */}
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-          <section className="cc-bezel">
-            <div className="cc-bezel-inner">
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
-                <span className="cc-pill cc-pill-ok mono" style={{ fontSize: 10.5 }}>
-                  ZERO-BUDGET SHIELD
-                </span>
-                <span className="mono" style={{ fontSize: 11, color: 'var(--text-muted)' }}>
-                  WAT · UTC+1
-                </span>
+        <aside className="cc-dash-col">
+          <section className="cc-panel cc-rise" aria-label="Approval gate">
+            <div className="cc-panel-head">
+              <div>
+                <p className="cc-panel-eyebrow">Approval gate</p>
+                <h2 className="cc-panel-title">Decisions waiting for you</h2>
               </div>
-              <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between' }}>
-                <div>
-                  <div className="mono" style={{ fontSize: 28, fontWeight: 800 }}>
-                    ₦{snapshot.budget.currentMonthSpendNgn}
-                  </div>
-                  <div style={{ fontSize: 12, color: 'var(--text-secondary)' }}>
-                    Monthly Cap ₦{snapshot.budget.monthlyLimitNgn} · No silent spend
-                  </div>
-                </div>
-                <CheckCircle2 size={26} strokeWidth={1.3} color="#34D399" />
-              </div>
-            </div>
-          </section>
-
-          <section className="cc-card" aria-label="AI Insights">
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 10 }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                <Activity size={15} strokeWidth={1.5} color="#38BDF8" />
-                <h2 style={{ margin: 0, fontSize: 14.5, fontWeight: 700 }}>AI Insights</h2>
-              </div>
-              <span className="cc-pill mono" style={{ fontSize: 10.5 }}>
-                {snapshot.aiUsage.requestsToday} req today
-              </span>
-            </div>
-
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
-              <div style={{ flex: 1 }}>
-                <svg viewBox="0 0 180 54" style={{ width: '100%', height: 54 }} aria-hidden="true">
-                  <defs>
-                    <linearGradient id="sparkFill" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="0%" stopColor="#38BDF8" stopOpacity="0.45" />
-                      <stop offset="100%" stopColor="#38BDF8" stopOpacity="0" />
-                    </linearGradient>
-                  </defs>
-                  <path
-                    d="M 4 44 C 30 38, 45 22, 72 28 C 98 34, 118 14, 142 18 C 158 20, 168 10, 176 8 L 176 52 L 4 52 Z"
-                    fill="url(#sparkFill)"
-                  />
-                  <path
-                    d="M 4 44 C 30 38, 45 22, 72 28 C 98 34, 118 14, 142 18 C 158 20, 168 10, 176 8"
-                    fill="none"
-                    stroke="#38BDF8"
-                    strokeWidth="2"
-                  />
-                </svg>
-                <div style={{ fontSize: 12, color: 'var(--text-secondary)' }}>
-                  <strong className="mono">{snapshot.tasks.active}</strong> active ·{' '}
-                  <strong className="mono">{snapshot.tasks.completed}</strong> done ·{' '}
-                  <strong className="mono">{snapshot.tasks.failed}</strong> failed
-                </div>
-              </div>
-
-              <div style={{ position: 'relative', width: 64, height: 64, flexShrink: 0 }}>
-                <svg viewBox="0 0 64 64" width="64" height="64">
-                  <circle cx="32" cy="32" r="26" fill="none" stroke="rgba(148,163,184,0.2)" strokeWidth="5" />
-                  <circle
-                    cx="32"
-                    cy="32"
-                    r="26"
-                    fill="none"
-                    stroke="#A855F7"
-                    strokeWidth="5"
-                    strokeLinecap="round"
-                    strokeDasharray={ringCircumference}
-                    strokeDashoffset={ringOffset}
-                    transform="rotate(-90 32 32)"
-                  />
-                </svg>
-                <div
-                  className="mono"
-                  style={{
-                    position: 'absolute',
-                    inset: 0,
-                    display: 'grid',
-                    placeItems: 'center',
-                    fontSize: 12,
-                    fontWeight: 700,
-                  }}
-                >
-                  {completionPct}%
-                </div>
-              </div>
-            </div>
-          </section>
-
-          <section className="cc-card" aria-label="Pending Approvals">
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                <ShieldAlert size={15} strokeWidth={1.5} color="#FBBF24" />
-                <h2 style={{ margin: 0, fontSize: 14.5, fontWeight: 700 }}>Approval Gate</h2>
-              </div>
-              <span className={`cc-pill ${snapshot.approvals.pendingCount > 0 ? 'cc-pill-warn' : 'cc-pill-ok'}`}>
-                {snapshot.approvals.pendingCount} pending
-              </span>
+              <ShieldAlert size={15} strokeWidth={1.4} color="var(--warn)" />
             </div>
 
             {snapshot.approvals.items.length === 0 ? (
-              <p style={{ margin: 0, fontSize: 12.5, color: 'var(--text-secondary)' }}>
-                No high-risk approvals waiting. Production deployments, Level 2 posts, and financial decisions pause here.
+              <p className="cc-empty" style={{ paddingTop: 4 }}>
+                Nothing is waiting. Production deployments, financial commitments, and Level 2
+                announcements will pause here before execution.
               </p>
             ) : (
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+              <div className="cc-approval-list">
                 {snapshot.approvals.items.map((item) => (
-                  <div key={item.id} className="cc-card-elevated">
-                    <div style={{ display: 'flex', justifyContent: 'space-between', gap: 6 }}>
-                      <strong style={{ fontSize: 13 }}>{item.title}</strong>
-                      <span className="cc-pill cc-pill-warn">{item.riskLevel}</span>
+                  <div key={item.id} className="cc-approval-item">
+                    <div className="cc-approval-head">
+                      <div>
+                        <div className="cc-approval-title">{item.title}</div>
+                        <div className="cc-task-sub">
+                          {item.department.replace(/_/g, ' ')} · {item.riskLevel} risk
+                        </div>
+                      </div>
                     </div>
-                    <p style={{ margin: '4px 0 8px', fontSize: 12, color: 'var(--text-secondary)' }}>
-                      {item.summary}
-                    </p>
-                    <div style={{ display: 'flex', gap: 6 }}>
+                    <p className="cc-approval-copy">{item.summary}</p>
+                    <div className="cc-approval-actions">
                       <button
                         type="button"
                         className="cc-btn cc-btn-primary"
-                        style={{ minHeight: 32, fontSize: 12 }}
+                        style={{ minHeight: 31, fontSize: 11.5 }}
                         disabled={busyApprovalId === item.id}
                         onClick={() => decideApproval(item.id, 'approved')}
                       >
@@ -439,7 +367,7 @@ export function OverviewClient({
                       <button
                         type="button"
                         className="cc-btn"
-                        style={{ minHeight: 32, fontSize: 12 }}
+                        style={{ minHeight: 31, fontSize: 11.5 }}
                         disabled={busyApprovalId === item.id}
                         onClick={() => decideApproval(item.id, 'rejected')}
                       >
@@ -452,58 +380,117 @@ export function OverviewClient({
             )}
           </section>
 
-          <section className="cc-card" aria-label="Schedule and Notifications">
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                <CalendarClock size={15} strokeWidth={1.5} color="#A855F7" />
-                <h2 style={{ margin: 0, fontSize: 14.5, fontWeight: 700 }}>Schedule &amp; Alerts</h2>
+          <section className="cc-panel cc-rise" aria-label="Today and alerts">
+            <div className="cc-panel-head">
+              <div>
+                <p className="cc-panel-eyebrow">Today</p>
+                <h2 className="cc-panel-title">Schedule and alerts</h2>
               </div>
-              <span className="cc-pill">{snapshot.notifications.length} unread</span>
+              <CalendarClock size={15} strokeWidth={1.4} color="var(--accent-indigo)" />
             </div>
 
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-              {snapshot.meetings.upcomingItems.map((m) => (
-                <div key={m.id} className="cc-card-elevated" style={{ padding: '9px 11px' }}>
-                  <div style={{ fontSize: 12.5, fontWeight: 600 }}>{m.title}</div>
-                  <div className="mono" style={{ fontSize: 11, color: 'var(--accent)' }}>
-                    {m.platform} · {m.mode} · {new Date(m.startsAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+            <div className="cc-timeline">
+              {todayItems.map((item) => (
+                <div key={item.id} className="cc-timeline-item">
+                  <span className="cc-time">{item.time}</span>
+                  <div>
+                    <div className="cc-timeline-title">{item.title}</div>
+                    <div className="cc-timeline-sub">{item.sub}</div>
                   </div>
                 </div>
               ))}
 
-              {snapshot.academy.upcomingClasses.map((c) => (
-                <div key={c.id} className="cc-card-elevated" style={{ padding: '9px 11px' }}>
-                  <div style={{ fontSize: 12.5, fontWeight: 600 }}>{c.courseTitle}</div>
-                  <div className="mono" style={{ fontSize: 11, color: 'var(--ok)' }}>
-                    Academy · {c.mode}
+              {snapshot.notifications.slice(0, 4).map((notification) => (
+                <div key={notification.id} className="cc-timeline-item">
+                  <span className="cc-time">
+                    <span
+                      className="cc-status-dot"
+                      data-status={notification.severity === 'urgent' ? 'failed' : 'active'}
+                      style={{ display: 'inline-block', marginRight: 6 }}
+                    />
+                    Alert
+                  </span>
+                  <div>
+                    <div className="cc-timeline-title">{notification.title}</div>
+                    <div className="cc-timeline-sub">{notification.body}</div>
                   </div>
                 </div>
               ))}
 
-              {snapshot.notifications.map((n) => (
-                <div key={n.id} className="cc-card-elevated" style={{ padding: '9px 11px' }}>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', gap: 6 }}>
-                    <strong style={{ fontSize: 12.5 }}>{n.title}</strong>
-                    <span className={`cc-pill ${n.severity === 'urgent' ? 'cc-pill-danger' : 'cc-pill-warn'}`}>
-                      {n.severity}
-                    </span>
-                  </div>
-                  <div style={{ fontSize: 12, color: 'var(--text-secondary)', marginTop: 3 }}>
-                    {n.body}
-                  </div>
-                </div>
-              ))}
-
-              {snapshot.meetings.upcomingItems.length === 0 &&
-                snapshot.academy.upcomingClasses.length === 0 &&
-                snapshot.notifications.length === 0 && (
-                  <p style={{ margin: 0, fontSize: 12.5, color: 'var(--text-secondary)' }}>
-                    Schedule clear · {snapshot.meetings.aiAttendedCount} AI-attended meetings · {snapshot.social.connectedAccountsCount} connected social channels.
-                  </p>
-                )}
+              {todayItems.length === 0 && snapshot.notifications.length === 0 && (
+                <p className="cc-empty" style={{ paddingTop: 4 }}>
+                  No meetings, classes, or alerts on the schedule. The assistant is holding the day
+                  clear.
+                </p>
+              )}
             </div>
           </section>
-        </div>
+
+          <section className="cc-panel cc-rise" aria-label="System telemetry">
+            <div className="cc-panel-head">
+              <div>
+                <p className="cc-panel-eyebrow">System</p>
+                <h2 className="cc-panel-title">Infrastructure and policy</h2>
+              </div>
+              <span className="cc-panel-note">{snapshot.aiProviders.length} AI adapters</span>
+            </div>
+
+            <div className="cc-telemetry">
+              <div className="cc-telemetry-row">
+                <span className="cc-telemetry-label">Zero-budget controller</span>
+                <span className="cc-telemetry-value" data-tone={budgetPct > 80 ? 'warn' : 'ok'}>
+                  {snapshot.budget.currentMonthSpendNgn} / {snapshot.budget.monthlyLimitNgn} NGN
+                </span>
+              </div>
+              <div className="cc-telemetry-row">
+                <span className="cc-telemetry-label">Durable worker</span>
+                <span className="cc-telemetry-value" data-tone={snapshot.workerStatus.online ? 'ok' : 'warn'}>
+                  {snapshot.workerStatus.online ? 'Online' : 'Standby'}
+                </span>
+              </div>
+              <div className="cc-telemetry-row">
+                <span className="cc-telemetry-label">PostgreSQL core</span>
+                <span className="cc-telemetry-value" data-tone="ok">
+                  Connected
+                </span>
+              </div>
+              {snapshot.aiProviders.map((provider) => (
+                <div key={provider.slug} className="cc-telemetry-row">
+                  <span className="cc-telemetry-label">
+                    {provider.slug.charAt(0).toUpperCase() + provider.slug.slice(1)} adapter
+                  </span>
+                  <span
+                    className="cc-telemetry-value"
+                    data-tone={provider.isEnabled ? 'ok' : undefined}
+                  >
+                    {provider.isEnabled
+                      ? 'Enabled'
+                      : provider.isFreeTierEligible
+                        ? 'Free slot ready'
+                        : 'Blocked at ₦0'}
+                  </span>
+                </div>
+              ))}
+            </div>
+
+            {snapshot.budget.monthlyLimitNgn > 0 ? (
+              <>
+                <div className="cc-progress">
+                  <span style={{ width: `${budgetPct}%` }} />
+                </div>
+                <div className="cc-progress-legend">
+                  <span>{budgetPct}% of monthly cap</span>
+                  <span>No silent spend</span>
+                </div>
+              </>
+            ) : (
+              <p className="cc-empty" style={{ paddingBottom: 0 }}>
+                Zero-budget policy is active. Paid AI fallbacks, paid video generation, hosting
+                upgrades, and X API publishing remain blocked until the owner changes the cap.
+              </p>
+            )}
+          </section>
+        </aside>
       </div>
     </div>
   );

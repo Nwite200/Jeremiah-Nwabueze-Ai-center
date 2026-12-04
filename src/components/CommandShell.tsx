@@ -78,7 +78,7 @@ export function CommandShell({
         style={{
           padding: '8px 10px',
           borderRadius: 16,
-          background: 'linear-gradient(135deg, rgba(56,189,248,0.12), rgba(168,85,247,0.1))',
+          background: 'linear-gradient(135deg, rgba(200,169,108,0.14), rgba(143,169,154,0.09))',
           border: '1px solid var(--border-subtle)',
           display: 'flex',
           alignItems: 'center',
@@ -181,11 +181,11 @@ export function CommandShell({
               >
                 <Menu size={17} strokeWidth={1.4} />
               </button>
-              <div>
+              <div className="cc-topbar-identity">
                 <div style={{ fontSize: 13.5, fontWeight: 700, letterSpacing: '-0.01em' }}>
                   {user.fullName}
                 </div>
-                <div className="mono" style={{ fontSize: 11, color: 'var(--text-muted)' }}>
+                <div className="mono cc-topbar-sub" style={{ fontSize: 11, color: 'var(--text-muted)' }}>
                   {lagosTime || 'Africa/Lagos'} · Autonomous Cloud Core
                 </div>
               </div>
@@ -193,7 +193,7 @@ export function CommandShell({
 
             <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
               <span
-                className="cc-pill cc-pill-ok mono"
+                className="cc-pill cc-pill-ok mono cc-topbar-budget"
                 title="Zero-Budget Controller Active"
               >
                 <Shield size={12} strokeWidth={1.5} />
