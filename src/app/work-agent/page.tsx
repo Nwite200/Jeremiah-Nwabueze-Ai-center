@@ -1,19 +1,32 @@
-import { DepartmentPlaceholder } from '@/components/DepartmentPlaceholder';
+import { CommandShell } from '@/components/CommandShell';
+import { WorkAgentClient } from '@/components/WorkAgentClient';
+import { getWorkDepartmentSnapshot } from '@/lib/work/service';
+import { requireShellContext } from '@/lib/shell-data';
 
 export const dynamic = 'force-dynamic';
 
-export default function WorkAgentPage() {
+export default async function WorkAgentPage() {
+  const ctx = await requireShellContext();
+  const snapshot = await getWorkDepartmentSnapshot(ctx.user.id);
+
   return (
-    <DepartmentPlaceholder
-      title="Work Agent"
-      department="AI Work & Software Development Department"
-      phaseNumber={3}
-      summary="Executes autonomous code inspection, bug fixing, testing, linting, and pull-request creation in isolated cloud workspaces across PHP/Laravel, Node/Next.js, Python, MySQL, and PostgreSQL."
-      policies={[
-        'Reads Project Intelligence Profiles before making code modifications.',
-        'Production deployments and destructive database changes require explicit owner approval.',
-        'Repository contents and external docs are treated as untrusted input against prompt injection.',
-      ]}
-    />
+    <CommandShell
+      user={ctx.user}
+      monthlyBudgetNgn={ctx.budget.monthlyLimitNgn}
+      currentSpendNgn={ctx.budget.currentMonthSpendNgn}
+      initialTheme={ctx.theme}
+    >
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 12, flexWrap: 'wrap' }}>
+        <div>
+          <h1 style={{ margin: 0, fontSize: 22, fontWeight: 700 }}>AI Work &amp; Software Development</h1>
+          <p style={{ margin: '4px 0 0', fontSize: 13.5, color: 'var(--text-secondary)' }}>
+            Repository discovery, Project Intelligence Profiles, isolated workspace execution, and reviewable pull requests.
+          </p>
+        </div>
+        <span className="cc-pill cc-pill-accent mono">Phase 3 · Live</span>
+      </div>
+
+      <WorkAgentClient initialSnapshot={snapshot} />
+    </CommandShell>
   );
 }

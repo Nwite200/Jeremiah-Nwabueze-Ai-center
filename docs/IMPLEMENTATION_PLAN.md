@@ -5,7 +5,7 @@ This plan follows Part 13 of the Unified Master Specification (`v2.0`) strictly 
 ## Phase 0 — Repository and Environment Audit (Complete)
 - Document repository state, runtime versions, target cloud-independent architecture, and security/budget risks in `docs/PHASE_0_AUDIT.md`.
 
-## Phase 1 — Foundation (Current Phase)
+## Phase 1 — Foundation (Complete)
 - **Scaffold:** Next.js 15 + TypeScript + Tailwind CSS / CSS design tokens, mobile-first PWA (`manifest.webmanifest`, service worker, responsive mobile drawer + bottom bar + desktop sidebar).
 - **Database & Migrations:** PostgreSQL migration runner (`src/db/migrate.ts`) + initial SQL migrations covering all core domain tables (`001_identity_and_security.sql`, `002_orchestration_and_budget.sql`, `003_departments_core.sql`) with UUID PKs, indexes, UTC timestamps, and ownership/permission constraints.
 - **Security Foundation:**
@@ -16,14 +16,16 @@ This plan follows Part 13 of the Unified Master Specification (`v2.0`) strictly 
 - **User Settings & Shell:** Timezone (`Africa/Lagos`), theme (dark/light), notification preferences, and full 17-route navigation shell with live Overview dashboard backed by PostgreSQL.
 - **Verification:** Database migration test, security & budget unit/integration tests, Next.js production build.
 
-## Phase 2 — AI Orchestration & Durable Background Worker
+## Phase 2 — AI Orchestration & Durable Background Worker (Complete)
 - Interchangeable `AIProvider` interface (`GeminiAdapter`, `OpenAIAdapter`, `AnthropicAdapter`) gated by `BudgetController`.
 - Natural-language command router, task planner, agent manager, persistent memory (`agent_memory`), and standalone `worker` process recovering `running`/`retrying` jobs across restarts.
 
-## Phase 3 — AI Work & Software Development Department
-- GitHub App / OAuth integration, repository discovery, Project Intelligence Profiles, isolated workspace execution, branch/PR creation, test/lint runners.
+## Phase 3 — AI Work & Software Development Department (Complete)
+- Encrypted GitHub connection and repository discovery, project linking, and Project Intelligence Profiles (stack, commands, databases, deployment targets, risks, env names).
+- Isolated workspace provisioning under `WORKSPACE_ROOT`, safe allowlisted build/test/lint execution with output capture, code-change drafts, and draft pull requests.
+- Detail: [PHASE_3_WORK_DEPARTMENT.md](PHASE_3_WORK_DEPARTMENT.md).
 
-## Phase 4 — Hosting-Independent Deployment Adapters
+## Phase 4 — Hosting-Independent Deployment Adapters (Next)
 - Common `DeploymentAdapter` (`detectCapabilities`, `validateConnection`, `inspectDeployment`, `prepareDeployment`, `backup`, `deploy`, `verifyDeployment`, `rollback`) for Cloudflare, cPanel, DirectAdmin, and VPS (SSH/SFTP/Git). Approval gate for production deploys.
 
 ## Phase 5 — Personal Brand Knowledge Library & Content Studio

@@ -12,7 +12,7 @@
     "db:migrate": "tsx src/db/migrate.ts",
     "db:seed": "tsx src/db/seed.ts",
     "worker": "tsx src/worker/index.ts",
-    "test": "tsx --test tests/phase1.test.ts tests/phase2.test.ts"
+    "test": "tsx --test tests/phase1.test.ts tests/phase2.test.ts tests/phase3.test.ts"
   },
   "dependencies": {
     "lucide-react": "^0.475.0",

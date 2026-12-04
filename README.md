@@ -5,12 +5,18 @@ Cloud-first, hosting-independent, mobile-first Progressive Web Application (PWA)
 ## Implemented Phases
 
 - **Phase 0 — Repository & Environment Audit:** [docs/PHASE_0_AUDIT.md](docs/PHASE_0_AUDIT.md) and [docs/IMPLEMENTATION_PLAN.md](docs/IMPLEMENTATION_PLAN.md)
-- **Phase 1 — Foundation:**
+- **Phase 1 — Foundation (Complete):**
   - PostgreSQL schema & idempotent SQL migrations (`migrations/001_identity_and_security.sql`, `002_orchestration_and_budget.sql`, `003_departments_core.sql`)
   - Owner authentication (`scrypt`, opaque SHA-256 hashed sessions in `HttpOnly` cookies, active session revocation)
   - AES-256-GCM `SecretsVault`, CSRF origin checks, rate limiting, audit logging, and untrusted-input prompt-injection guards
   - Central Zero-Budget Controller (`₦0` initial monthly cap, paid AI/video/hosting blocks, X API publishing lock, quota warnings)
   - Mobile-first PWA executive shell across all 17 primary navigation views, `Africa/Lagos` timezone defaults, dark/light themes, and persistent voice/text command queuing
+- **Phase 2 — AI Orchestration & Durable Worker (Complete):**
+  - Interchangeable Gemini/OpenAI/Anthropic adapters gated by the Zero-Budget Controller
+  - Natural-language planning, persistent `agent_memory`, approval gates, and a standalone PostgreSQL-backed worker with crash recovery
+- **Phase 3 — AI Work & Software Development (Complete):** [docs/PHASE_3_WORK_DEPARTMENT.md](docs/PHASE_3_WORK_DEPARTMENT.md)
+  - Encrypted GitHub connections, repository discovery, Project Intelligence Profiles, isolated workspaces, safe build/test/lint execution, reviewable code-change drafts, and draft PR creation
+  - Live dashboards at `/work-agent` and `/projects`
 
 ## Quick Start
 
