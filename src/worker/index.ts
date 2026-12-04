@@ -1,22 +1,13 @@
 import { loadDotEnv } from '@/lib/env';
 import { closePool, query } from '@/db/pool';
+import { claimAndExecuteNextTask, recoverStaleRunningTasks } from '@/lib/orchestration/executor';
 
 const WORKER_ID = `worker-${process.pid}`;
+const POLL_MS = 2_500;
 const HEARTBEAT_MS = 15_000;
 
-async function recoverStaleTasks(): Promise<number> {
-  const res = await query<{ id: string }>(
-    `UPDATE tasks
-     SET status = 'retrying', locked_by = NULL, locked_at = NULL, updated_at = NOW()
-     WHERE status = 'running'
-       AND locked_at < NOW() - INTERVAL '5 minutes'
-     RETURNING id`,
-  );
-  return res.rowCount ?? 0;
-}
-
 async function emitHeartbeat(): Promise<void> {
-  const recovered = await recoverStaleTasks();
+  const recovered = await recoverStaleRunningTasks();
   await query(
     `INSERT INTO infrastructure_events (event_type, severity, component, message, metadata)
      VALUES ('worker_heartbeat', 'info', 'worker', $1, $2::jsonb)`,
@@ -27,19 +18,48 @@ async function emitHeartbeat(): Promise<void> {
   );
 }
 
+async function pollQueue(): Promise<void> {
+  let keepDraining = true;
+  let processedInCycle = 0;
+  while (keepDraining && processedInCycle < 5) {
+    const res = await claimAndExecuteNextTask(WORKER_ID);
+    if (!res.processed) {
+      keepDraining = false;
+    } else {
+      processedInCycle++;
+      console.log(`[CommandCentre Worker] Processed task ${res.taskId} -> ${res.finalStatus}`);
+    }
+  }
+}
+
 async function main() {
   loadDotEnv();
   console.log(`[CommandCentre Worker] Starting ${WORKER_ID}...`);
   await emitHeartbeat();
+  await pollQueue();
 
-  const timer = setInterval(() => {
+  const heartbeatTimer = setInterval(() => {
     emitHeartbeat().catch((err) => {
       console.error('[CommandCentre Worker] Heartbeat error:', err);
     });
   }, HEARTBEAT_MS);
 
+  let polling = false;
+  const pollTimer = setInterval(() => {
+    if (polling) return;
+    polling = true;
+    pollQueue()
+      .catch((err) => {
+        console.error('[CommandCentre Worker] Poll error:', err);
+      })
+      .finally(() => {
+        polling = false;
+      });
+  }, POLL_MS);
+
   const shutdown = async () => {
-    clearInterval(timer);
+    clearInterval(heartbeatTimer);
+    clearInterval(pollTimer);
     console.log(`[CommandCentre Worker] Shutting down ${WORKER_ID}...`);
     await closePool();
     process.exit(0);
