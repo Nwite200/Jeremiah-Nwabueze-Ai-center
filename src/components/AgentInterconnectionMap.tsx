@@ -46,12 +46,6 @@ function orderIndex(code: string): number {
   return index === -1 ? DEPARTMENT_ORDER.length : index;
 }
 
-function stateLabel(enabled: boolean, active: number): string {
-  if (!enabled) return 'Paused by owner';
-  if (active > 0) return `${active} operation${active === 1 ? '' : 's'} running`;
-  return 'Ready for dispatch';
-}
-
 export function AgentInterconnectionMap({
   nodes,
   edges,
@@ -71,86 +65,99 @@ export function AgentInterconnectionMap({
   );
 
   return (
-    <section className="cc-panel" aria-label="Department network">
+    <section className="cc-panel" aria-label="Department operating matrix">
       <div className="cc-panel-head">
         <div>
-          <p className="cc-panel-eyebrow">Department network</p>
-          <h2 className="cc-panel-title">Six departments, one operating core</h2>
+          <p className="cc-panel-eyebrow">Operating matrix</p>
+          <h2 className="cc-panel-title">Department load and handoffs</h2>
         </div>
         <p className="cc-panel-note">
           {workerOnline ? 'Worker online' : 'Worker standby'} · {activeTasksTotal} active ·{' '}
-          {pendingApprovalsTotal} awaiting approval
+          {pendingApprovalsTotal} gates
         </p>
       </div>
 
-      <div className="cc-dept-grid cc-stagger">
+      <div className="cc-matrix" role="table" aria-label="Six department operating matrix">
+        <div className="cc-matrix-head" role="row">
+          <span role="columnheader">Department</span>
+          <span role="columnheader">Active</span>
+          <span role="columnheader">Done</span>
+          <span role="columnheader">Gates</span>
+          <span role="columnheader">Posture</span>
+        </div>
+
         {orderedNodes.map((node, index) => (
           <button
             key={node.code}
             type="button"
-            className="cc-dept-card"
+            className="cc-matrix-row"
             data-selected={node.code === selectedCode}
             onClick={() => setSelectedCode(node.code)}
             aria-pressed={node.code === selectedCode}
+            role="row"
           >
-            <span className="cc-dept-index">{String(index + 1).padStart(2, '0')}</span>
-            <span style={{ minWidth: 0 }}>
-              <span className="cc-dept-name">
-                {SHORT_LABEL[node.code] ?? node.name.replace(/^AI\s+/, '')}
+            <span className="cc-matrix-dept" role="cell">
+              <span className="cc-matrix-index">{String(index + 1).padStart(2, '0')}</span>
+              <span>
+                <span className="cc-matrix-name">
+                  {SHORT_LABEL[node.code] ?? node.name.replace(/^AI\s+/, '')}
+                </span>
+                <span className="cc-matrix-role">
+                  {SHORT_ROLE[node.code] ?? node.description}
+                </span>
               </span>
-              <span className="cc-dept-role">{stateLabel(node.isEnabled, node.activeTasks)}</span>
             </span>
-            <span className="cc-dept-stats">
-              <b>{node.completedTasks}</b> done
-              {node.pendingApprovals > 0 ? ` · ${node.pendingApprovals} gate` : ''}
+            <span className="cc-matrix-num" role="cell">
+              {node.activeTasks}
+            </span>
+            <span className="cc-matrix-num" role="cell">
+              {node.completedTasks}
+            </span>
+            <span className="cc-matrix-num" data-warn={node.pendingApprovals > 0} role="cell">
+              {node.pendingApprovals}
+            </span>
+            <span className="cc-matrix-state" data-enabled={node.isEnabled} role="cell">
+              <span className="cc-status-dot" data-status={node.activeTasks > 0 ? 'active' : 'completed'} />
+              {node.isEnabled ? (node.activeTasks > 0 ? 'Running' : 'Ready') : 'Paused'}
             </span>
           </button>
         ))}
       </div>
 
       {selectedNode && (
-        <div className="cc-dept-detail">
-          <div className="cc-dept-detail-head">
-            <div>
-              <h3 className="cc-dept-detail-name">
-                {SHORT_LABEL[selectedNode.code] ?? selectedNode.name}
-              </h3>
-              <p className="cc-dept-detail-desc">
-                {SHORT_ROLE[selectedNode.code] ?? selectedNode.description}
-              </p>
+        <div className="cc-matrix-detail">
+          <div style={{ minWidth: 0 }}>
+            <div className="cc-matrix-detail-title">
+              {SHORT_LABEL[selectedNode.code] ?? selectedNode.name}
             </div>
-            <button
-              type="button"
-              className="cc-btn cc-btn-primary"
-              onClick={() => onSelectAgentForCommand(selectedNode.code, selectedNode.name)}
-              style={{ minHeight: 38, fontSize: 12.5, padding: '0 8px 0 15px', gap: 10, flexShrink: 0 }}
-            >
-              <span>Route work</span>
-              <span className="cc-send-icon" style={{ background: 'rgba(0,0,0,0.12)', color: 'inherit' }}>
-                <ArrowUpRight size={13} strokeWidth={1.6} />
-              </span>
-            </button>
+            <p className="cc-matrix-detail-copy">
+              {selectedNode.handoffLabel}
+              {connected.length > 0 && (
+                <>
+                  {' '}
+                  Linked: {connected
+                    .map((edge) => {
+                      const peer = edge.from === selectedNode.code ? edge.to : edge.from;
+                      return SHORT_LABEL[peer]?.toLowerCase() ?? peer.replace('-agent', '');
+                    })
+                    .filter((value, index, list) => list.indexOf(value) === index)
+                    .join(', ')}.
+                </>
+              )}{' '}
+              Budget cap {monthlyBudgetNgn.toLocaleString('en-NG')} NGN.
+            </p>
           </div>
-
-          <div className="cc-dept-handoff">
-            {selectedNode.handoffLabel}
-            {connected.length > 0 && (
-              <>
-                {' '}
-                Linked handoffs:{' '}
-                {connected
-                  .map((edge) => {
-                    const peer = edge.from === selectedNode.code ? edge.to : edge.from;
-                    return SHORT_LABEL[peer]?.toLowerCase() ?? peer.replace('-agent', '');
-                  })
-                  .filter((value, index, list) => list.indexOf(value) === index)
-                  .join(', ')}
-                .
-              </>
-            )}
-            {' '}
-            Budget cap ₦{monthlyBudgetNgn}. Every external action remains approval-gated where policy requires it.
-          </div>
+          <button
+            type="button"
+            className="cc-btn cc-btn-primary"
+            onClick={() => onSelectAgentForCommand(selectedNode.code, selectedNode.name)}
+            style={{ minHeight: 36, fontSize: 12, padding: '0 7px 0 14px', gap: 9, flexShrink: 0 }}
+          >
+            <span>Route work</span>
+            <span className="cc-send-icon" style={{ width: 26, height: 26, background: 'rgba(0,0,0,0.12)', color: 'inherit' }}>
+              <ArrowUpRight size={12} strokeWidth={1.6} />
+            </span>
+          </button>
         </div>
       )}
     </section>

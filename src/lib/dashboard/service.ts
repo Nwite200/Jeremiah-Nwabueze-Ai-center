@@ -107,6 +107,12 @@ export interface OverviewSnapshot {
     currentStep: string | null;
     createdAt: string;
   }>;
+  activity7d: Array<{
+    date: string;
+    label: string;
+    created: number;
+    completed: number;
+  }>;
 }
 
 const INTERCONNECTION_GRAPH: Record<
@@ -167,6 +173,7 @@ export async function getOverviewSnapshot(ownerUserId: string): Promise<Overview
     deptApprovalStatsRes,
     notificationsRes,
     recentTasksRes,
+    activityRes,
   ] = await Promise.all([
     query<{
       active_count: string;
@@ -338,6 +345,27 @@ export async function getOverviewSnapshot(ownerUserId: string): Promise<Overview
        ORDER BY created_at DESC LIMIT 8`,
       [ownerUserId],
     ),
+    query<{ date: string; label: string; created: string; completed: string }>(
+      `WITH days AS (
+         SELECT generate_series(
+           date_trunc('day', NOW() AT TIME ZONE 'Africa/Lagos') - INTERVAL '6 days',
+           date_trunc('day', NOW() AT TIME ZONE 'Africa/Lagos'),
+           INTERVAL '1 day'
+         ) AS day
+       )
+       SELECT to_char(day, 'YYYY-MM-DD') AS date,
+              to_char(day, 'Dy') AS label,
+              (SELECT COUNT(*)::text FROM tasks t
+               WHERE t.owner_user_id = $1
+                 AND (t.created_at AT TIME ZONE 'Africa/Lagos')::date = day::date) AS created,
+              (SELECT COUNT(*)::text FROM tasks t
+               WHERE t.owner_user_id = $1
+                 AND t.completed_at IS NOT NULL
+                 AND (t.completed_at AT TIME ZONE 'Africa/Lagos')::date = day::date) AS completed
+       FROM days
+       ORDER BY day`,
+      [ownerUserId],
+    ),
   ]);
 
   const tc = taskCountsRes.rows[0];
@@ -467,6 +495,12 @@ export async function getOverviewSnapshot(ownerUserId: string): Promise<Overview
       status: t.status,
       currentStep: t.current_step,
       createdAt: t.created_at,
+    })),
+    activity7d: activityRes.rows.map((row) => ({
+      date: row.date,
+      label: row.label,
+      created: Number(row.created),
+      completed: Number(row.completed),
     })),
   };
 }

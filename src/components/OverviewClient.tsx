@@ -146,6 +146,10 @@ export function OverviewClient({
       ? Math.min(100, Math.round((snapshot.budget.currentMonthSpendNgn / snapshot.budget.monthlyLimitNgn) * 100))
       : 0;
 
+  const cadenceMax = Math.max(1, ...snapshot.activity7d.flatMap((day) => [day.created, day.completed]));
+  const cadenceCreated = snapshot.activity7d.reduce((sum, day) => sum + day.created, 0);
+  const cadenceCompleted = snapshot.activity7d.reduce((sum, day) => sum + day.completed, 0);
+
   const todayItems = [
     ...snapshot.meetings.upcomingItems.map((meeting) => ({
       id: `meeting-${meeting.id}`,
@@ -236,6 +240,7 @@ export function OverviewClient({
           targetAgent={targetAgent}
           onClearTargetAgent={() => setTargetAgent(null)}
           externalCommandSeed={commandSeed}
+          welcomeMessage={`${greeting}, ${ownerFirstName}. I am ARIA, your command presence. Speak or type, and I will route the work across the six departments.`}
         />
       </div>
 
@@ -265,6 +270,49 @@ export function OverviewClient({
           <div className="cc-metric-sub">
             {snapshot.projects.activeDeploymentsCount} deployments · {snapshot.projects.pendingProdApprovalsCount} prod gates
           </div>
+        </div>
+      </section>
+
+      <section className="cc-cadence-panel cc-rise" aria-label="Seven-day operating cadence">
+        <div className="cc-cadence-head">
+          <div>
+            <p className="cc-panel-eyebrow">Operating cadence</p>
+            <h2 className="cc-panel-title">Seven-day throughput</h2>
+          </div>
+          <p className="cc-panel-note">
+            {cadenceCreated} created · {cadenceCompleted} completed · Africa/Lagos
+          </p>
+        </div>
+
+        <div className="cc-cadence-grid">
+          {snapshot.activity7d.map((day) => (
+            <div key={day.date} className="cc-cadence-day">
+              <div className="cc-cadence-count">
+                <span>{day.created}</span>
+                <span>{day.completed}</span>
+              </div>
+              <div className="cc-cadence-bars">
+                <span
+                  className="cc-cadence-bar"
+                  data-kind="created"
+                  style={{ height: `${Math.max(4, Math.round((day.created / cadenceMax) * 100))}%` }}
+                  title={`${day.created} created`}
+                />
+                <span
+                  className="cc-cadence-bar"
+                  data-kind="completed"
+                  style={{ height: `${Math.max(4, Math.round((day.completed / cadenceMax) * 100))}%` }}
+                  title={`${day.completed} completed`}
+                />
+              </div>
+              <div className="cc-cadence-label">{day.label}</div>
+            </div>
+          ))}
+        </div>
+
+        <div className="cc-cadence-legend">
+          <span><i data-kind="created" /> Created</span>
+          <span><i data-kind="completed" /> Completed</span>
         </div>
       </section>
 
@@ -471,6 +519,30 @@ export function OverviewClient({
                   </span>
                 </div>
               ))}
+              <div className="cc-telemetry-row">
+                <span className="cc-telemetry-label">Paid AI fallback</span>
+                <span className="cc-telemetry-value" data-tone={snapshot.budget.blockPaidAiFallbacks ? 'ok' : 'warn'}>
+                  {snapshot.budget.blockPaidAiFallbacks ? 'Locked' : 'Open'}
+                </span>
+              </div>
+              <div className="cc-telemetry-row">
+                <span className="cc-telemetry-label">Paid video generation</span>
+                <span className="cc-telemetry-value" data-tone={snapshot.budget.blockPaidVideoGeneration ? 'ok' : 'warn'}>
+                  {snapshot.budget.blockPaidVideoGeneration ? 'Locked' : 'Open'}
+                </span>
+              </div>
+              <div className="cc-telemetry-row">
+                <span className="cc-telemetry-label">Hosting upgrades</span>
+                <span className="cc-telemetry-value" data-tone={snapshot.budget.blockPaidHostingUpgrades ? 'ok' : 'warn'}>
+                  {snapshot.budget.blockPaidHostingUpgrades ? 'Locked' : 'Open'}
+                </span>
+              </div>
+              <div className="cc-telemetry-row">
+                <span className="cc-telemetry-label">X API publishing</span>
+                <span className="cc-telemetry-value" data-tone={snapshot.budget.blockXApiPublishing ? 'ok' : 'warn'}>
+                  {snapshot.budget.blockXApiPublishing ? 'Disabled' : 'Enabled'}
+                </span>
+              </div>
             </div>
 
             {snapshot.budget.monthlyLimitNgn > 0 ? (
