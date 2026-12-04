@@ -1,6 +1,27 @@
 import { query } from '@/db/pool';
 import { getBudgetPolicy, type BudgetPolicyState } from '@/lib/budget/controller';
 
+export interface AgentNodeTelemetry {
+  id: string;
+  code: string;
+  name: string;
+  department: string;
+  description: string;
+  isEnabled: boolean;
+  authorityPolicy: Record<string, unknown>;
+  activeTasks: number;
+  completedTasks: number;
+  pendingApprovals: number;
+  interconnectsWith: string[];
+  handoffLabel: string;
+}
+
+export interface AgentNetworkEdge {
+  from: string;
+  to: string;
+  protocol: string;
+}
+
 export interface OverviewSnapshot {
   tasks: {
     active: number;
@@ -22,10 +43,23 @@ export interface OverviewSnapshot {
   meetings: {
     upcomingCount: number;
     aiAttendedCount: number;
+    upcomingItems: Array<{
+      id: string;
+      title: string;
+      platform: string;
+      mode: string;
+      startsAt: string;
+    }>;
   };
   academy: {
     upcomingClassesCount: number;
     studentProgressAlertsCount: number;
+    upcomingClasses: Array<{
+      id: string;
+      courseTitle: string;
+      mode: string;
+      scheduledAt: string;
+    }>;
   };
   social: {
     scheduledPostsCount: number;
@@ -42,6 +76,20 @@ export interface OverviewSnapshot {
     tokensToday: number;
   };
   budget: BudgetPolicyState;
+  workerStatus: {
+    online: boolean;
+    lastHeartbeat: string | null;
+  };
+  aiProviders: Array<{
+    slug: string;
+    displayName: string;
+    isFreeTierEligible: boolean;
+    isEnabled: boolean;
+  }>;
+  agentNetwork: {
+    nodes: AgentNodeTelemetry[];
+    edges: AgentNetworkEdge[];
+  };
   notifications: Array<{
     id: string;
     department: string;
@@ -61,16 +109,62 @@ export interface OverviewSnapshot {
   }>;
 }
 
+const INTERCONNECTION_GRAPH: Record<
+  string,
+  { connectsTo: string[]; handoffLabel: string }
+> = {
+  'work-agent': {
+    connectsTo: ['meeting-agent', 'intelligence-agent'],
+    handoffLabel: 'Receives bug/feature actions from Meetings; emits deploy telemetry to Intelligence.',
+  },
+  'brand-agent': {
+    connectsTo: ['assistant-agent', 'intelligence-agent'],
+    handoffLabel: 'Turns verified Engagements into posts; reports campaign metrics to Intelligence.',
+  },
+  'meeting-agent': {
+    connectsTo: ['work-agent', 'assistant-agent', 'intelligence-agent'],
+    handoffLabel: 'Routes engineering actions to Work Agent and follow-ups to Personal Assistant.',
+  },
+  'academy-agent': {
+    connectsTo: ['brand-agent', 'intelligence-agent'],
+    handoffLabel: 'Shares mentorship highlights with Brand Agent and progress analytics with Intelligence.',
+  },
+  'assistant-agent': {
+    connectsTo: ['meeting-agent', 'brand-agent', 'academy-agent'],
+    handoffLabel: 'Syncs calendar & engagements into Meeting prep, Brand announcements, and Class schedules.',
+  },
+  'intelligence-agent': {
+    connectsTo: ['work-agent', 'brand-agent', 'meeting-agent', 'academy-agent', 'assistant-agent'],
+    handoffLabel: 'Aggregates cross-department outcomes, budget quotas, and daily executive reports.',
+  },
+};
+
+const NETWORK_EDGES: AgentNetworkEdge[] = [
+  { from: 'meeting-agent', to: 'work-agent', protocol: 'Action Items -> Engineering Tasks' },
+  { from: 'assistant-agent', to: 'brand-agent', protocol: 'Verified Engagements -> Content' },
+  { from: 'assistant-agent', to: 'meeting-agent', protocol: 'Calendar Context -> Briefings' },
+  { from: 'academy-agent', to: 'intelligence-agent', protocol: 'Class Reports -> Executive Digest' },
+  { from: 'work-agent', to: 'intelligence-agent', protocol: 'Build & Deploy Telemetry' },
+  { from: 'brand-agent', to: 'intelligence-agent', protocol: 'Publishing & Reach Analytics' },
+];
+
 export async function getOverviewSnapshot(ownerUserId: string): Promise<OverviewSnapshot> {
   const [
     taskCountsRes,
     approvalsRes,
     meetingsRes,
+    upcomingMeetingsRes,
     academyRes,
+    upcomingClassesRes,
     socialRes,
     projectsRes,
     aiUsageRes,
     budget,
+    workerRes,
+    providersRes,
+    agentsRes,
+    agentTaskStatsRes,
+    deptApprovalStatsRes,
     notificationsRes,
     recentTasksRes,
   ] = await Promise.all([
@@ -111,6 +205,13 @@ export async function getOverviewSnapshot(ownerUserId: string): Promise<Overview
        FROM meetings WHERE owner_user_id = $1`,
       [ownerUserId],
     ),
+    query<{ id: string; title: string; platform: string; mode: string; starts_at: string }>(
+      `SELECT id, title, platform, mode, starts_at
+       FROM meetings
+       WHERE owner_user_id = $1 AND starts_at >= NOW() AND status = 'scheduled'
+       ORDER BY starts_at ASC LIMIT 4`,
+      [ownerUserId],
+    ),
     query<{ upcoming_classes: string; student_alerts: string }>(
       `SELECT
          (SELECT COUNT(*)::text FROM instructor_sessions s
@@ -120,6 +221,15 @@ export async function getOverviewSnapshot(ownerUserId: string): Promise<Overview
          (SELECT COUNT(*)::text FROM student_progress sp
           JOIN mentorship_students st ON st.id = sp.student_id
           WHERE st.owner_user_id = $1 AND sp.needs_attention = TRUE) AS student_alerts`,
+      [ownerUserId],
+    ),
+    query<{ id: string; course_title: string; mode: string; scheduled_at: string }>(
+      `SELECT s.id, c.title AS course_title, s.mode, s.scheduled_at
+       FROM instructor_sessions s
+       JOIN courses c ON c.id = s.course_id
+       JOIN mentorship_programmes p ON p.id = c.programme_id
+       WHERE p.owner_user_id = $1 AND s.scheduled_at >= NOW() AND s.status = 'scheduled'
+       ORDER BY s.scheduled_at ASC LIMIT 4`,
       [ownerUserId],
     ),
     query<{ scheduled_posts: string; published_posts: string; connected_accounts: string }>(
@@ -151,6 +261,54 @@ export async function getOverviewSnapshot(ownerUserId: string): Promise<Overview
       [ownerUserId],
     ),
     getBudgetPolicy(ownerUserId),
+    query<{ created_at: string }>(
+      `SELECT created_at FROM infrastructure_events
+       WHERE component = 'worker' AND event_type = 'worker_heartbeat'
+       ORDER BY created_at DESC LIMIT 1`,
+    ),
+    query<{
+      slug: string;
+      display_name: string;
+      is_free_tier_eligible: boolean;
+      is_enabled: boolean;
+    }>(
+      `SELECT slug, display_name, is_free_tier_eligible, is_enabled
+       FROM ai_providers WHERE owner_user_id = $1 ORDER BY slug`,
+      [ownerUserId],
+    ),
+    query<{
+      id: string;
+      code: string;
+      name: string;
+      department: string;
+      description: string;
+      is_enabled: boolean;
+      authority_policy: Record<string, unknown>;
+    }>(
+      `SELECT id, code, name, department, description, is_enabled, authority_policy
+       FROM agent_profiles WHERE owner_user_id = $1 ORDER BY code`,
+      [ownerUserId],
+    ),
+    query<{
+      agent_profile_id: string | null;
+      active_count: string;
+      completed_count: string;
+    }>(
+      `SELECT agent_profile_id,
+              COUNT(*) FILTER (WHERE status IN ('queued', 'planning', 'running', 'retrying'))::text AS active_count,
+              COUNT(*) FILTER (WHERE status = 'completed')::text AS completed_count
+       FROM tasks
+       WHERE owner_user_id = $1 AND agent_profile_id IS NOT NULL
+       GROUP BY agent_profile_id`,
+      [ownerUserId],
+    ),
+    query<{ department: string; pending_count: string }>(
+      `SELECT department, COUNT(*)::text AS pending_count
+       FROM approvals
+       WHERE owner_user_id = $1 AND status = 'pending'
+       GROUP BY department`,
+      [ownerUserId],
+    ),
     query<{
       id: string;
       department: string;
@@ -189,6 +347,42 @@ export async function getOverviewSnapshot(ownerUserId: string): Promise<Overview
   const pr = projectsRes.rows[0];
   const au = aiUsageRes.rows[0];
 
+  const lastHeartbeat = workerRes.rows[0]?.created_at ?? null;
+  const workerOnline =
+    lastHeartbeat !== null && Date.now() - new Date(lastHeartbeat).getTime() < 90_000;
+
+  const taskStatsByAgent = new Map(
+    agentTaskStatsRes.rows.map((r) => [
+      r.agent_profile_id,
+      { active: Number(r.active_count), completed: Number(r.completed_count) },
+    ]),
+  );
+  const approvalStatsByDept = new Map(
+    deptApprovalStatsRes.rows.map((r) => [r.department, Number(r.pending_count)]),
+  );
+
+  const agentNodes: AgentNodeTelemetry[] = agentsRes.rows.map((a) => {
+    const taskStats = taskStatsByAgent.get(a.id) ?? { active: 0, completed: 0 };
+    const graphMeta = INTERCONNECTION_GRAPH[a.code] ?? {
+      connectsTo: ['intelligence-agent'],
+      handoffLabel: 'Connected to Central Orchestrator.',
+    };
+    return {
+      id: a.id,
+      code: a.code,
+      name: a.name,
+      department: a.department,
+      description: a.description,
+      isEnabled: a.is_enabled,
+      authorityPolicy: a.authority_policy ?? {},
+      activeTasks: taskStats.active,
+      completedTasks: taskStats.completed,
+      pendingApprovals: approvalStatsByDept.get(a.department) ?? 0,
+      interconnectsWith: graphMeta.connectsTo,
+      handoffLabel: graphMeta.handoffLabel,
+    };
+  });
+
   return {
     tasks: {
       active: Number(tc?.active_count ?? 0),
@@ -210,10 +404,23 @@ export async function getOverviewSnapshot(ownerUserId: string): Promise<Overview
     meetings: {
       upcomingCount: Number(mt?.upcoming_count ?? 0),
       aiAttendedCount: Number(mt?.ai_attended_count ?? 0),
+      upcomingItems: upcomingMeetingsRes.rows.map((m) => ({
+        id: m.id,
+        title: m.title,
+        platform: m.platform,
+        mode: m.mode,
+        startsAt: m.starts_at,
+      })),
     },
     academy: {
       upcomingClassesCount: Number(ac?.upcoming_classes ?? 0),
       studentProgressAlertsCount: Number(ac?.student_alerts ?? 0),
+      upcomingClasses: upcomingClassesRes.rows.map((c) => ({
+        id: c.id,
+        courseTitle: c.course_title,
+        mode: c.mode,
+        scheduledAt: c.scheduled_at,
+      })),
     },
     social: {
       scheduledPostsCount: Number(sc?.scheduled_posts ?? 0),
@@ -230,6 +437,20 @@ export async function getOverviewSnapshot(ownerUserId: string): Promise<Overview
       tokensToday: Number(au?.tokens_today ?? 0),
     },
     budget,
+    workerStatus: {
+      online: workerOnline,
+      lastHeartbeat,
+    },
+    aiProviders: providersRes.rows.map((p) => ({
+      slug: p.slug,
+      displayName: p.display_name,
+      isFreeTierEligible: p.is_free_tier_eligible,
+      isEnabled: p.is_enabled,
+    })),
+    agentNetwork: {
+      nodes: agentNodes,
+      edges: NETWORK_EDGES,
+    },
     notifications: notificationsRes.rows.map((n) => ({
       id: n.id,
       department: n.department,

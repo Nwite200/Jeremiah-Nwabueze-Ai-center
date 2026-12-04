@@ -8,78 +8,103 @@ import { detectPromptInjectionSignals } from '@/lib/security/untrusted';
 
 const commandSchema = z.object({
   commandText: z.string().min(3).max(2000),
+  targetAgentCode: z
+    .enum([
+      'work-agent',
+      'brand-agent',
+      'meeting-agent',
+      'academy-agent',
+      'assistant-agent',
+      'intelligence-agent',
+    ])
+    .optional(),
 });
 
-function classifyCommand(text: string): {
-  category: string;
-  agentCode: string;
-  steps: Array<{ title: string }>;
-} {
-  const lower = text.toLowerCase();
-  if (/(fix|bug|deploy|repo|pull request|payment|project|code|test|staging|production)/.test(lower)) {
-    return {
-      category: 'software_engineering',
-      agentCode: 'work-agent',
-      steps: [
-        { title: 'Resolve target project profile and repository permissions' },
-        { title: 'Inspect source code in isolated execution workspace' },
-        { title: 'Run test suite and prepare pull request' },
-      ],
-    };
-  }
-  if (/(linkedin|instagram|facebook|youtube|tiktok|post|content|brand|caption)/.test(lower)) {
-    return {
-      category: 'personal_brand',
-      agentCode: 'brand-agent',
-      steps: [
-        { title: 'Query verified Personal Brand Knowledge Library' },
-        { title: 'Draft platform-specific content & classify authority level' },
-        { title: 'Schedule eligible Level 1 posts or queue Level 2 approval' },
-      ],
-    };
-  }
-  if (/(meeting|zoom|google meet|represent|attend|minutes|summary)/.test(lower)) {
-    return {
-      category: 'meeting_intelligence',
-      agentCode: 'meeting-agent',
-      steps: [
-        { title: 'Verify organiser permission and meeting mode (Observer / Representative)' },
-        { title: 'Prepare briefing notes and talking points' },
-        { title: 'Generate post-meeting summary and action items' },
-      ],
-    };
-  }
-  if (/(class|mentor|student|teach|lesson|assignment|quiz|academy)/.test(lower)) {
-    return {
-      category: 'academy_mentorship',
-      agentCode: 'academy-agent',
-      steps: [
-        { title: 'Load approved curriculum materials and session mode' },
-        { title: 'Prepare lesson outline, exercises, or assessments' },
-        { title: 'Compile mentorship session report' },
-      ],
-    };
-  }
-  if (/(report|summary|completed today|audit|quota|budget)/.test(lower)) {
-    return {
-      category: 'intelligence_reporting',
-      agentCode: 'intelligence-agent',
-      steps: [
-        { title: 'Aggregate completed jobs, deployments, posts, meetings, and classes' },
-        { title: 'Verify budget & free-tier quota status' },
-        { title: 'Compile executive daily intelligence report' },
-      ],
-    };
-  }
-  return {
+const AGENT_DEFAULT_PLANS: Record<
+  string,
+  { category: string; steps: Array<{ title: string }> }
+> = {
+  'work-agent': {
+    category: 'software_engineering',
+    steps: [
+      { title: 'Resolve target project profile and repository permissions' },
+      { title: 'Inspect source code in isolated execution workspace' },
+      { title: 'Run test suite and prepare pull request' },
+    ],
+  },
+  'brand-agent': {
+    category: 'personal_brand',
+    steps: [
+      { title: 'Query verified Personal Brand Knowledge Library' },
+      { title: 'Draft platform-specific content & classify authority level' },
+      { title: 'Schedule eligible Level 1 posts or queue Level 2 approval' },
+    ],
+  },
+  'meeting-agent': {
+    category: 'meeting_intelligence',
+    steps: [
+      { title: 'Verify organiser permission and meeting mode (Observer / Representative)' },
+      { title: 'Prepare briefing notes and talking points' },
+      { title: 'Generate post-meeting summary and action items' },
+    ],
+  },
+  'academy-agent': {
+    category: 'academy_mentorship',
+    steps: [
+      { title: 'Load approved curriculum materials and session mode' },
+      { title: 'Prepare lesson outline, exercises, or assessments' },
+      { title: 'Compile mentorship session report' },
+    ],
+  },
+  'intelligence-agent': {
+    category: 'intelligence_reporting',
+    steps: [
+      { title: 'Aggregate completed jobs, deployments, posts, meetings, and classes' },
+      { title: 'Verify budget & free-tier quota status' },
+      { title: 'Compile executive daily intelligence report' },
+    ],
+  },
+  'assistant-agent': {
     category: 'personal_assistant',
-    agentCode: 'assistant-agent',
     steps: [
       { title: 'Parse command intent and check approval policy' },
       { title: 'Resolve calendar, email, or engagement context' },
       { title: 'Prepare draft or reminder and notify owner' },
     ],
-  };
+  },
+};
+
+function classifyCommand(text: string, targetAgentCode?: string): {
+  category: string;
+  agentCode: string;
+  steps: Array<{ title: string }>;
+} {
+  if (targetAgentCode && AGENT_DEFAULT_PLANS[targetAgentCode]) {
+    const preset = AGENT_DEFAULT_PLANS[targetAgentCode]!;
+    return {
+      agentCode: targetAgentCode,
+      category: preset.category,
+      steps: preset.steps,
+    };
+  }
+
+  const lower = text.toLowerCase();
+  if (/(fix|bug|deploy|repo|pull request|payment|project|code|test|staging|production)/.test(lower)) {
+    return { agentCode: 'work-agent', ...AGENT_DEFAULT_PLANS['work-agent']! };
+  }
+  if (/(linkedin|instagram|facebook|youtube|tiktok|post|content|brand|caption)/.test(lower)) {
+    return { agentCode: 'brand-agent', ...AGENT_DEFAULT_PLANS['brand-agent']! };
+  }
+  if (/(meeting|zoom|google meet|represent|attend|minutes|summary)/.test(lower)) {
+    return { agentCode: 'meeting-agent', ...AGENT_DEFAULT_PLANS['meeting-agent']! };
+  }
+  if (/(class|mentor|student|teach|lesson|assignment|quiz|academy)/.test(lower)) {
+    return { agentCode: 'academy-agent', ...AGENT_DEFAULT_PLANS['academy-agent']! };
+  }
+  if (/(report|completed today|audit|quota|budget)/.test(lower)) {
+    return { agentCode: 'intelligence-agent', ...AGENT_DEFAULT_PLANS['intelligence-agent']! };
+  }
+  return { agentCode: 'assistant-agent', ...AGENT_DEFAULT_PLANS['assistant-agent']! };
 }
 
 export async function POST(request: NextRequest) {
@@ -101,7 +126,7 @@ export async function POST(request: NextRequest) {
 
   const trimmed = body.commandText.trim();
   const injectionSignals = detectPromptInjectionSignals(trimmed);
-  const classification = classifyCommand(trimmed);
+  const classification = classifyCommand(trimmed, body.targetAgentCode);
 
   const created = await withTransaction(async (client) => {
     const agentRes = await client.query<{ id: string }>(

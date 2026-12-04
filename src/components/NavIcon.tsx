@@ -19,41 +19,42 @@ import {
 } from 'lucide-react';
 import type { NavItem } from '@/lib/navigation';
 
-export function NavIcon({ name, size = 17 }: { name: NavItem['icon']; size?: number }) {
+export function NavIcon({ name, size = 16 }: { name: NavItem['icon']; size?: number }) {
+  const sw = 1.4;
   switch (name) {
     case 'layout':
-      return <LayoutDashboard size={size} aria-hidden="true" />;
+      return <LayoutDashboard size={size} strokeWidth={sw} aria-hidden="true" />;
     case 'sparkles':
-      return <Sparkles size={size} aria-hidden="true" />;
+      return <Sparkles size={size} strokeWidth={sw} aria-hidden="true" />;
     case 'terminal':
-      return <Terminal size={size} aria-hidden="true" />;
+      return <Terminal size={size} strokeWidth={sw} aria-hidden="true" />;
     case 'folder':
-      return <FolderGit2 size={size} aria-hidden="true" />;
+      return <FolderGit2 size={size} strokeWidth={sw} aria-hidden="true" />;
     case 'share':
-      return <Share2 size={size} aria-hidden="true" />;
+      return <Share2 size={size} strokeWidth={sw} aria-hidden="true" />;
     case 'pen':
-      return <PenTool size={size} aria-hidden="true" />;
+      return <PenTool size={size} strokeWidth={sw} aria-hidden="true" />;
     case 'calendar':
-      return <Calendar size={size} aria-hidden="true" />;
+      return <Calendar size={size} strokeWidth={sw} aria-hidden="true" />;
     case 'video':
-      return <Video size={size} aria-hidden="true" />;
+      return <Video size={size} strokeWidth={sw} aria-hidden="true" />;
     case 'graduation':
-      return <GraduationCap size={size} aria-hidden="true" />;
+      return <GraduationCap size={size} strokeWidth={sw} aria-hidden="true" />;
     case 'users':
-      return <Users size={size} aria-hidden="true" />;
+      return <Users size={size} strokeWidth={sw} aria-hidden="true" />;
     case 'monitor':
-      return <MonitorPlay size={size} aria-hidden="true" />;
+      return <MonitorPlay size={size} strokeWidth={sw} aria-hidden="true" />;
     case 'briefcase':
-      return <Briefcase size={size} aria-hidden="true" />;
+      return <Briefcase size={size} strokeWidth={sw} aria-hidden="true" />;
     case 'mail':
-      return <Mail size={size} aria-hidden="true" />;
+      return <Mail size={size} strokeWidth={sw} aria-hidden="true" />;
     case 'bell':
-      return <Bell size={size} aria-hidden="true" />;
+      return <Bell size={size} strokeWidth={sw} aria-hidden="true" />;
     case 'filetext':
-      return <FileText size={size} aria-hidden="true" />;
+      return <FileText size={size} strokeWidth={sw} aria-hidden="true" />;
     case 'plug':
-      return <Plug size={size} aria-hidden="true" />;
+      return <Plug size={size} strokeWidth={sw} aria-hidden="true" />;
     case 'shield':
-      return <ShieldCheck size={size} aria-hidden="true" />;
+      return <ShieldCheck size={size} strokeWidth={sw} aria-hidden="true" />;
   }
 }

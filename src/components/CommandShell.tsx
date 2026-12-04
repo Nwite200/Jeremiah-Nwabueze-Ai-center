@@ -74,13 +74,23 @@ export function CommandShell({
 
   const navContent = (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
-      <div style={{ padding: '4px 6px', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+      <div
+        style={{
+          padding: '8px 10px',
+          borderRadius: 16,
+          background: 'linear-gradient(135deg, rgba(56,189,248,0.12), rgba(168,85,247,0.1))',
+          border: '1px solid var(--border-subtle)',
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+        }}
+      >
         <div>
-          <div style={{ fontSize: 13, fontWeight: 700, letterSpacing: '0.02em' }}>
-            JNN COMMAND CENTRE
+          <div style={{ fontSize: 12.5, fontWeight: 700, letterSpacing: '0.06em' }}>
+            JNN COMMAND
           </div>
           <div style={{ fontSize: 11, color: 'var(--text-muted)' }}>
-            Personal AI Operations OS
+            Neural Operations OS
           </div>
         </div>
         <span className="cc-pill cc-pill-ok" style={{ fontSize: 10 }}>
@@ -94,10 +104,10 @@ export function CommandShell({
           <div key={group.key}>
             <div
               style={{
-                fontSize: 10.5,
+                fontSize: 10,
                 fontWeight: 700,
                 textTransform: 'uppercase',
-                letterSpacing: '0.07em',
+                letterSpacing: '0.1em',
                 color: 'var(--text-muted)',
                 padding: '0 10px 6px',
               }}
@@ -127,121 +137,170 @@ export function CommandShell({
     </div>
   );
 
-  const mobileBarItems = [
-    PRIMARY_NAV[0]!, // Overview
-    PRIMARY_NAV[1]!, // AI Assistant
-    PRIMARY_NAV[2]!, // Work Agent
-    PRIMARY_NAV[7]!, // Meetings
-    PRIMARY_NAV[16]!, // Settings
-  ];
-
   return (
-    <div className="cc-shell">
-      <aside className="cc-sidebar" aria-label="Primary Sidebar Navigation">
-        {navContent}
-      </aside>
+    <>
+      <div className="cc-cosmos-bg" aria-hidden="true" />
+      <div className="cc-shell">
+        <aside className="cc-sidebar" aria-label="Primary Sidebar Navigation">
+          {navContent}
+        </aside>
 
-      {drawerOpen && (
-        <div
-          className="cc-drawer-backdrop"
-          role="dialog"
-          aria-modal="true"
-          aria-label="Mobile Navigation Drawer"
-          onClick={() => setDrawerOpen(false)}
-        >
-          <div className="cc-drawer-panel" onClick={(e) => e.stopPropagation()}>
-            <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: 8 }}>
+        {drawerOpen && (
+          <div
+            className="cc-drawer-backdrop"
+            role="dialog"
+            aria-modal="true"
+            aria-label="Mobile Navigation Drawer"
+            onClick={() => setDrawerOpen(false)}
+          >
+            <div className="cc-drawer-panel" onClick={(e) => e.stopPropagation()}>
+              <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: 8 }}>
+                <button
+                  type="button"
+                  className="cc-btn"
+                  onClick={() => setDrawerOpen(false)}
+                  aria-label="Close navigation menu"
+                >
+                  <X size={16} strokeWidth={1.4} />
+                </button>
+              </div>
+              {navContent}
+            </div>
+          </div>
+        )}
+
+        <div className="cc-main">
+          <header className="cc-topbar">
+            <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
               <button
                 type="button"
                 className="cc-btn"
-                onClick={() => setDrawerOpen(false)}
-                aria-label="Close navigation menu"
+                onClick={() => setDrawerOpen(true)}
+                aria-label="Open navigation menu"
+                style={{ padding: '0 11px', minHeight: 36 }}
               >
-                <X size={16} />
+                <Menu size={17} strokeWidth={1.4} />
               </button>
-            </div>
-            {navContent}
-          </div>
-        </div>
-      )}
-
-      <div className="cc-main">
-        <header className="cc-topbar">
-          <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-            <button
-              type="button"
-              className="cc-btn"
-              onClick={() => setDrawerOpen(true)}
-              aria-label="Open navigation menu"
-              style={{ padding: '0 10px' }}
-            >
-              <Menu size={18} />
-            </button>
-            <div>
-              <div style={{ fontSize: 13.5, fontWeight: 600 }}>{user.fullName}</div>
-              <div className="mono" style={{ fontSize: 11, color: 'var(--text-muted)' }}>
-                {lagosTime || 'Africa/Lagos'}
+              <div>
+                <div style={{ fontSize: 13.5, fontWeight: 700, letterSpacing: '-0.01em' }}>
+                  {user.fullName}
+                </div>
+                <div className="mono" style={{ fontSize: 11, color: 'var(--text-muted)' }}>
+                  {lagosTime || 'Africa/Lagos'} · Autonomous Cloud Core
+                </div>
               </div>
             </div>
-          </div>
 
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-            <span
-              className="cc-pill cc-pill-ok mono"
-              title="Zero-Budget Controller Active"
-            >
-              <Shield size={12} />
-              ₦{currentSpendNgn} / ₦{monthlyBudgetNgn}
-            </span>
-            <button
-              type="button"
-              className="cc-btn"
-              onClick={toggleTheme}
-              aria-label={`Switch to ${theme === 'dark' ? 'light' : 'dark'} theme`}
-              style={{ padding: '0 10px' }}
-            >
-              {theme === 'dark' ? <Sun size={16} /> : <Moon size={16} />}
-            </button>
-            <button
-              type="button"
-              className="cc-btn"
-              onClick={handleLogout}
-              aria-label="Sign out"
-              style={{ padding: '0 10px' }}
-            >
-              <LogOut size={16} />
-            </button>
-          </div>
-        </header>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+              <span
+                className="cc-pill cc-pill-ok mono"
+                title="Zero-Budget Controller Active"
+              >
+                <Shield size={12} strokeWidth={1.5} />
+                ₦{currentSpendNgn} / ₦{monthlyBudgetNgn}
+              </span>
+              <button
+                type="button"
+                className="cc-btn"
+                onClick={toggleTheme}
+                aria-label={`Switch to ${theme === 'dark' ? 'light' : 'dark'} theme`}
+                style={{ padding: '0 10px', minHeight: 36 }}
+              >
+                {theme === 'dark' ? (
+                  <Sun size={15} strokeWidth={1.4} />
+                ) : (
+                  <Moon size={15} strokeWidth={1.4} />
+                )}
+              </button>
+              <button
+                type="button"
+                className="cc-btn"
+                onClick={handleLogout}
+                aria-label="Sign out"
+                style={{ padding: '0 10px', minHeight: 36 }}
+              >
+                <LogOut size={15} strokeWidth={1.4} />
+              </button>
+            </div>
+          </header>
 
-        <main className="cc-content">{children}</main>
+          <main className="cc-content">{children}</main>
+        </div>
+
+        <nav className="cc-mobile-bar" aria-label="Mobile Quick Navigation">
+          <Link
+            href="/"
+            style={{
+              display: 'flex',
+              flexDirection: 'column',
+              alignItems: 'center',
+              gap: 3,
+              fontSize: 10.5,
+              color: pathname === '/' ? 'var(--accent)' : 'var(--text-secondary)',
+            }}
+          >
+            <NavIcon name="layout" size={18} />
+            <span>Hub</span>
+          </Link>
+          <Link
+            href="/work-agent"
+            style={{
+              display: 'flex',
+              flexDirection: 'column',
+              alignItems: 'center',
+              gap: 3,
+              fontSize: 10.5,
+              color: pathname === '/work-agent' ? 'var(--accent)' : 'var(--text-secondary)',
+            }}
+          >
+            <NavIcon name="terminal" size={18} />
+            <span>Work</span>
+          </Link>
+          <Link
+            href="/assistant"
+            style={{
+              display: 'flex',
+              flexDirection: 'column',
+              alignItems: 'center',
+              gap: 3,
+              fontSize: 10.5,
+              color: 'var(--text-primary)',
+            }}
+            aria-label="AI Orchestrator Core"
+          >
+            <span className="cc-mobile-ai-orb">AI</span>
+            <span>Core</span>
+          </Link>
+          <Link
+            href="/meetings"
+            style={{
+              display: 'flex',
+              flexDirection: 'column',
+              alignItems: 'center',
+              gap: 3,
+              fontSize: 10.5,
+              color: pathname === '/meetings' ? 'var(--accent)' : 'var(--text-secondary)',
+            }}
+          >
+            <NavIcon name="video" size={18} />
+            <span>Meet</span>
+          </Link>
+          <Link
+            href="/settings"
+            style={{
+              display: 'flex',
+              flexDirection: 'column',
+              alignItems: 'center',
+              gap: 3,
+              fontSize: 10.5,
+              color: pathname === '/settings' ? 'var(--accent)' : 'var(--text-secondary)',
+            }}
+          >
+            <NavIcon name="shield" size={18} />
+            <span>Guard</span>
+          </Link>
+        </nav>
       </div>
-
-      <nav className="cc-mobile-bar" aria-label="Mobile Quick Navigation">
-        {mobileBarItems.map((item) => {
-          const active = pathname === item.href;
-          return (
-            <Link
-              key={item.id}
-              href={item.href}
-              style={{
-                display: 'flex',
-                flexDirection: 'column',
-                alignItems: 'center',
-                justifyContent: 'center',
-                gap: 3,
-                padding: '6px 2px',
-                fontSize: 10.5,
-                fontWeight: active ? 700 : 500,
-                color: active ? 'var(--accent)' : 'var(--text-secondary)',
-              }}
-            >
-              <NavIcon name={item.icon} size={18} />
-              <span>{item.label.split(' ')[0]}</span>
-            </Link>
-          );
-        })}
-      </nav>
-    </div>
+    </>
   );
 }
