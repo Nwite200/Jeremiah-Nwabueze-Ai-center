@@ -77,8 +77,13 @@ test('planner detects production approval gates and routes standard tasks cleanl
 test('durable executor processes queued tasks and pauses approval-gated tasks', async () => {
   // Drain any unrelated queued tasks first? Insert fresh queued tasks and verify execution
   const normalRes = await query<{ id: string }>(
-    `INSERT INTO tasks (owner_user_id, category, title, command_text, execution_plan, status)
-     VALUES ($1, 'intelligence_reporting', 'Phase 2 Test Report', 'Give me a summary of what you completed today.', '[]'::jsonb, 'queued')
+    `INSERT INTO tasks (
+       owner_user_id, category, title, command_text, execution_plan, status, scheduled_for
+     ) VALUES (
+       $1, 'intelligence_reporting', 'Phase 2 Test Report',
+       'Give me a summary of what you completed today.', '[]'::jsonb, 'queued',
+       NOW() + INTERVAL '1 hour'
+     )
      RETURNING id`,
     [ownerId],
   );
@@ -88,7 +93,7 @@ test('durable executor processes queued tasks and pauses approval-gated tasks', 
     [normalTaskId],
   );
 
-  const run1 = await claimAndExecuteNextTask('test-worker-1');
+  const run1 = await claimAndExecuteNextTask('test-worker-1', { taskId: normalTaskId });
   assert.equal(run1.processed, true);
   assert.equal(run1.finalStatus, 'completed');
 

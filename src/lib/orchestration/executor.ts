@@ -26,7 +26,10 @@ export async function recoverStaleRunningTasks(): Promise<number> {
   return res.rowCount ?? 0;
 }
 
-async function claimNextTask(workerId: string): Promise<ClaimedTask | null> {
+async function claimNextTask(
+  workerId: string,
+  taskId?: string,
+): Promise<ClaimedTask | null> {
   return withTransaction(async (client) => {
     const pick = await client.query<{
       id: string;
@@ -41,10 +44,12 @@ async function claimNextTask(workerId: string): Promise<ClaimedTask | null> {
       `SELECT id, owner_user_id, agent_profile_id, category, title, command_text, attempt_count, max_attempts
        FROM tasks
        WHERE status IN ('queued', 'retrying')
-         AND scheduled_for <= NOW()
+         AND ($1::uuid IS NULL OR id = $1::uuid)
+         AND ($1::uuid IS NOT NULL OR scheduled_for <= NOW())
        ORDER BY priority ASC, created_at ASC
        FOR UPDATE SKIP LOCKED
        LIMIT 1`,
+      [taskId ?? null],
     );
 
     const row = pick.rows[0];
@@ -85,12 +90,15 @@ async function claimNextTask(workerId: string): Promise<ClaimedTask | null> {
   });
 }
 
-export async function claimAndExecuteNextTask(workerId: string): Promise<{
+export async function claimAndExecuteNextTask(
+  workerId: string,
+  options: { taskId?: string } = {},
+): Promise<{
   processed: boolean;
   taskId?: string;
   finalStatus?: string;
 }> {
-  const task = await claimNextTask(workerId);
+  const task = await claimNextTask(workerId, options.taskId);
   if (!task) {
     return { processed: false };
   }
