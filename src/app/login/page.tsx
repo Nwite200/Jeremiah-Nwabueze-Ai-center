@@ -81,7 +81,7 @@ export default function LoginPage() {
                 className="cc-input"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                placeholder="jeremiah@commandcentre.local"
+                placeholder="easterntechexpo@gmail.com"
               />
             </label>
 

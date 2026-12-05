@@ -106,10 +106,14 @@ export async function POST(request: NextRequest) {
     },
   });
 
+  const secureCookie =
+    request.headers.get('x-forwarded-proto') === 'https' ||
+    request.nextUrl.protocol === 'https:';
+
   response.cookies.set(SESSION_COOKIE_NAME, session.rawToken, {
     httpOnly: true,
     sameSite: 'lax',
-    secure: process.env.NODE_ENV === 'production',
+    secure: secureCookie,
     path: '/',
     expires: session.expiresAt,
   });
