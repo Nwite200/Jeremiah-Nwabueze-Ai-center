@@ -223,7 +223,21 @@ Cloudflare gives every Pages project a free `*.pages.dev` URL. You do **not** ne
 
 When you later buy a domain, add it under **Pages → your project → Custom domains**; no code change is required.
 
-**Status:** the Cloudflare Pages adapter is implemented as a standalone deployment tool and has passed the local archive/dry-run checks. Live upload/rollback need your token and account ID. In-app connect/deploy buttons are the next integration step.
+**Status:** live-verified on the owner's account.
+
+| Check | Result |
+|---|---|
+| Account | `Easterntechexpo@gmail.com's Account` |
+| Pages project | `jnn-command-centre-preview` |
+| Production branch | `main` |
+| Deployment | `8cefac32-96d9-497a-8c23-b67e8cb833fe` |
+| Environment / stage | `production` · `success` |
+| Project URL | https://jnn-command-centre-preview.pages.dev |
+| Deployment URL | https://8cefac32.jnn-command-centre-preview.pages.dev |
+| HTTP verification | Both return `200 text/html` with the confirmation page |
+| Custom domain | Not attached yet (optional) |
+
+The project, upload, URL verification and content checks are confirmed. Rollback is available with the deployment id above. This is a static preview deployment; the Command Centre application itself still requires the container host + PostgreSQL described in section 6.
 
 ## 6c. Parallel task execution
 
