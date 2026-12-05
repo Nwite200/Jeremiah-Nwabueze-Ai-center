@@ -1,8 +1,17 @@
 'use client';
 
 import { useState } from 'react';
-import { ArrowUpRight } from 'lucide-react';
+import {
+  ArrowUpRight,
+  FileBarChart2,
+  GraduationCap,
+  Mail,
+  PenTool,
+  Terminal,
+  Video,
+} from 'lucide-react';
 import type { AgentNetworkEdge, AgentNodeTelemetry } from '@/lib/dashboard/service';
+import { CoreOrb } from './CoreOrb';
 
 interface AgentInterconnectionMapProps {
   nodes: AgentNodeTelemetry[];
@@ -24,12 +33,12 @@ const SHORT_LABEL: Record<string, string> = {
 };
 
 const SHORT_ROLE: Record<string, string> = {
-  'work-agent': 'Repositories, tests, pull requests',
-  'brand-agent': 'Content memory, calendars, channels',
-  'meeting-agent': 'Briefings, minutes, follow-ups',
-  'academy-agent': 'Lessons, rubrics, student progress',
+  'work-agent': 'Repositories, tests, PRs',
+  'brand-agent': 'Content memory, channels',
+  'meeting-agent': 'Briefings, minutes',
+  'academy-agent': 'Lessons, student progress',
   'assistant-agent': 'Calendar, email, reminders',
-  'intelligence-agent': 'Audit, budget, executive reports',
+  'intelligence-agent': 'Audit, budget, reporting',
 };
 
 const DEPARTMENT_ORDER = [
@@ -41,9 +50,36 @@ const DEPARTMENT_ORDER = [
   'intelligence-agent',
 ];
 
+const ORBIT: Array<{ x: number; y: number }> = [
+  { x: 50, y: 12 },
+  { x: 85, y: 31 },
+  { x: 85, y: 71 },
+  { x: 50, y: 87 },
+  { x: 15, y: 71 },
+  { x: 15, y: 31 },
+];
+
 function orderIndex(code: string): number {
   const index = DEPARTMENT_ORDER.indexOf(code);
   return index === -1 ? DEPARTMENT_ORDER.length : index;
+}
+
+function DeptGlyph({ code, size = 20 }: { code: string; size?: number }) {
+  const props = { size, strokeWidth: 1.25, color: 'currentColor' } as const;
+  switch (code) {
+    case 'work-agent':
+      return <Terminal {...props} />;
+    case 'brand-agent':
+      return <PenTool {...props} />;
+    case 'meeting-agent':
+      return <Video {...props} />;
+    case 'academy-agent':
+      return <GraduationCap {...props} />;
+    case 'assistant-agent':
+      return <Mail {...props} />;
+    default:
+      return <FileBarChart2 {...props} />;
+  }
 }
 
 export function AgentInterconnectionMap({
@@ -64,101 +100,212 @@ export function AgentInterconnectionMap({
     (edge) => edge.from === selectedCode || edge.to === selectedCode,
   );
 
+  const positionFor = (code: string): { x: number; y: number } => {
+    const index = orderIndex(code);
+    return ORBIT[index % ORBIT.length] ?? { x: 50, y: 52 };
+  };
+
+  const visibleEdges = edges.flatMap((edge) => {
+    const from = positionFor(edge.from);
+    const to = positionFor(edge.to);
+    if (!from || !to) return [];
+    return [{ edge, from, to }];
+  });
+
   return (
-    <section className="cc-panel" aria-label="Department operating matrix">
-      <div className="cc-panel-head">
-        <div>
-          <p className="cc-panel-eyebrow">Operating matrix</p>
-          <h2 className="cc-panel-title">Department load and handoffs</h2>
-        </div>
-        <p className="cc-panel-note">
-          {workerOnline ? 'Worker online' : 'Worker standby'} · {activeTasksTotal} active ·{' '}
-          {pendingApprovalsTotal} gates
-        </p>
-      </div>
-
-      <div className="cc-matrix" role="table" aria-label="Six department operating matrix">
-        <div className="cc-matrix-head" role="row">
-          <span role="columnheader">Department</span>
-          <span role="columnheader">Active</span>
-          <span role="columnheader">Done</span>
-          <span role="columnheader">Gates</span>
-          <span role="columnheader">Posture</span>
+    <section className="md-panel md-map-panel" aria-label="Agent constellation and handoffs">
+      <div className="md-map-main">
+        <div className="md-map-head">
+          <div>
+            <p className="md-eyebrow">
+              <span className="md-eyebrow-index">02</span> Agent constellation
+            </p>
+            <h2 className="md-h2">One core. Six departments.</h2>
+          </div>
+          <p className="md-map-note">
+            {activeTasksTotal} active · {pendingApprovalsTotal} gates · cap ₦
+            {monthlyBudgetNgn.toLocaleString('en-NG')}
+            <br />
+            {workerOnline ? 'Worker online' : 'Worker standby'}
+          </p>
         </div>
 
-        {orderedNodes.map((node, index) => (
-          <button
-            key={node.code}
-            type="button"
-            className="cc-matrix-row"
-            data-selected={node.code === selectedCode}
-            onClick={() => setSelectedCode(node.code)}
-            aria-pressed={node.code === selectedCode}
-            role="row"
-          >
-            <span className="cc-matrix-dept" role="cell">
-              <span className="cc-matrix-index">{String(index + 1).padStart(2, '0')}</span>
-              <span>
-                <span className="cc-matrix-name">
-                  {SHORT_LABEL[node.code] ?? node.name.replace(/^AI\s+/, '')}
+        <div className="md-map-canvas">
+          <span className="md-map-halo" aria-hidden="true" />
+          <svg className="md-map-lines" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+            <g className="md-map-spokes">
+              {ORBIT.map((point, index) => {
+                const isSelected = orderedNodes[index]?.code === selectedCode;
+                return (
+                  <line
+                    key={`spoke-${index}`}
+                    x1="50"
+                    y1="52"
+                    x2={point.x}
+                    y2={point.y}
+                    className="md-map-spoke"
+                    data-selected={isSelected}
+                  />
+                );
+              })}
+            </g>
+            <g className="md-map-edges">
+              {visibleEdges.map(({ edge, from, to }, index) => {
+                const isSelected = edge.from === selectedCode || edge.to === selectedCode;
+                return (
+                  <line
+                    key={`edge-${index}`}
+                    x1={from.x}
+                    y1={from.y}
+                    x2={to.x}
+                    y2={to.y}
+                    className="md-map-edge"
+                    data-selected={isSelected}
+                  />
+                );
+              })}
+            </g>
+          </svg>
+
+          <div className="md-map-core-slot">
+            <CoreOrb count={nodes.length || 6} />
+          </div>
+
+          {orderedNodes.map((node) => {
+            const point = positionFor(node.code);
+            return (
+              <div
+                key={node.code}
+                className="md-node-wrap"
+                style={{ left: `${point.x}%`, top: `${point.y}%` }}
+              >
+                <button
+                  type="button"
+                  className="md-node"
+                  data-selected={node.code === selectedCode}
+                  data-paused={!node.isEnabled}
+                  onClick={() => setSelectedCode(node.code)}
+                  aria-pressed={node.code === selectedCode}
+                  aria-label={`${SHORT_LABEL[node.code] ?? node.name}, ${node.activeTasks} active tasks`}
+                >
+                  <span className="md-node-ring" />
+                  <span className="md-node-glyph">
+                    <DeptGlyph code={node.code} size={21} />
+                  </span>
+                  <span className="md-node-dot" data-active={node.activeTasks > 0 && node.isEnabled} />
+                </button>
+                <span className="md-node-label">
+                  <b>{SHORT_LABEL[node.code] ?? node.name.replace(/^AI\s+/, '')}</b>
+                  <i>{SHORT_ROLE[node.code] ?? node.description}</i>
                 </span>
-                <span className="cc-matrix-role">
-                  {SHORT_ROLE[node.code] ?? node.description}
+              </div>
+            );
+          })}
+        </div>
+
+        <ul className="md-map-list">
+          {orderedNodes.map((node) => (
+            <li key={node.code}>
+              <button
+                type="button"
+                className="md-map-list-row"
+                data-selected={node.code === selectedCode}
+                onClick={() => setSelectedCode(node.code)}
+                aria-pressed={node.code === selectedCode}
+              >
+                <span className="md-map-list-icon">
+                  <DeptGlyph code={node.code} size={16} />
                 </span>
-              </span>
-            </span>
-            <span className="cc-matrix-num" role="cell">
-              {node.activeTasks}
-            </span>
-            <span className="cc-matrix-num" role="cell">
-              {node.completedTasks}
-            </span>
-            <span className="cc-matrix-num" data-warn={node.pendingApprovals > 0} role="cell">
-              {node.pendingApprovals}
-            </span>
-            <span className="cc-matrix-state" data-enabled={node.isEnabled} role="cell">
-              <span className="cc-status-dot" data-status={node.activeTasks > 0 ? 'active' : 'completed'} />
-              {node.isEnabled ? (node.activeTasks > 0 ? 'Running' : 'Ready') : 'Paused'}
-            </span>
-          </button>
-        ))}
+                <span className="md-map-list-copy">
+                  <b>{SHORT_LABEL[node.code] ?? node.name.replace(/^AI\s+/, '')}</b>
+                  <i>{SHORT_ROLE[node.code] ?? node.description}</i>
+                </span>
+                <span className="md-map-list-meta mono">
+                  {node.activeTasks} / {node.completedTasks}
+                </span>
+              </button>
+            </li>
+          ))}
+        </ul>
       </div>
 
       {selectedNode && (
-        <div className="cc-matrix-detail">
-          <div style={{ minWidth: 0 }}>
-            <div className="cc-matrix-detail-title">
-              {SHORT_LABEL[selectedNode.code] ?? selectedNode.name}
-            </div>
-            <p className="cc-matrix-detail-copy">
-              {selectedNode.handoffLabel}
-              {connected.length > 0 && (
-                <>
-                  {' '}
-                  Linked: {connected
-                    .map((edge) => {
-                      const peer = edge.from === selectedNode.code ? edge.to : edge.from;
-                      return SHORT_LABEL[peer]?.toLowerCase() ?? peer.replace('-agent', '');
-                    })
-                    .filter((value, index, list) => list.indexOf(value) === index)
-                    .join(', ')}.
-                </>
-              )}{' '}
-              Budget cap {monthlyBudgetNgn.toLocaleString('en-NG')} NGN.
-            </p>
+        <aside className="md-map-detail" aria-live="polite">
+          <div className="md-map-detail-top">
+            <span className="md-map-detail-glyph">
+              <DeptGlyph code={selectedNode.code} size={22} />
+            </span>
+            <span className="md-map-detail-state" data-online={selectedNode.isEnabled}>
+              <span className="md-live-dot" />
+              {selectedNode.isEnabled
+                ? selectedNode.activeTasks > 0
+                  ? 'Running'
+                  : 'Ready'
+                : 'Paused'}
+            </span>
           </div>
+
+          <h3 className="md-map-detail-name">
+            {SHORT_LABEL[selectedNode.code] ?? selectedNode.name}
+          </h3>
+          <p className="md-map-detail-copy">
+            {SHORT_ROLE[selectedNode.code] ?? selectedNode.description}
+          </p>
+
+          <div className="md-map-stats">
+            <div>
+              <span>Active</span>
+              <b>{selectedNode.activeTasks}</b>
+            </div>
+            <div>
+              <span>Done</span>
+              <b>{selectedNode.completedTasks}</b>
+            </div>
+            <div>
+              <span>Gates</span>
+              <b data-warn={selectedNode.pendingApprovals > 0}>{selectedNode.pendingApprovals}</b>
+            </div>
+          </div>
+
+          <div className="md-map-handoff">
+            <span className="md-map-handoff-label">Handoff protocol</span>
+            <p>{selectedNode.handoffLabel}</p>
+          </div>
+
+          <div className="md-map-linked">
+            <span className="md-map-handoff-label">Interlocked with</span>
+            <div className="md-map-linked-chips">
+              {connected.length === 0 ? (
+                <span className="md-chip-quiet">No linked agents</span>
+              ) : (
+                connected
+                  .map((edge) =>
+                    edge.from === selectedNode.code ? edge.to : edge.from,
+                  )
+                  .filter((value, index, list) => list.indexOf(value) === index)
+                  .map((peer) => (
+                    <button
+                      key={peer}
+                      type="button"
+                      className="md-chip-quiet"
+                      onClick={() => setSelectedCode(peer)}
+                    >
+                      {SHORT_LABEL[peer]?.split(' & ')[0] ?? peer.replace('-agent', '')}
+                    </button>
+                  ))
+              )}
+            </div>
+          </div>
+
           <button
             type="button"
-            className="cc-btn cc-btn-primary"
+            className="md-btn md-btn-ember md-map-route"
             onClick={() => onSelectAgentForCommand(selectedNode.code, selectedNode.name)}
-            style={{ minHeight: 36, fontSize: 12, padding: '0 7px 0 14px', gap: 9, flexShrink: 0 }}
           >
-            <span>Route work</span>
-            <span className="cc-send-icon" style={{ width: 26, height: 26, background: 'rgba(0,0,0,0.12)', color: 'inherit' }}>
-              <ArrowUpRight size={12} strokeWidth={1.6} />
-            </span>
+            <span>Route work here</span>
+            <ArrowUpRight size={14} strokeWidth={1.6} />
           </button>
-        </div>
+        </aside>
       )}
     </section>
   );

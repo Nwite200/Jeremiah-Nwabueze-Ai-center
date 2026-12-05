@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import { Mic, MicOff, Send, Volume2, VolumeX, X } from 'lucide-react';
+import { ArrowUpRight, Mic, MicOff, Volume2, VolumeX, X } from 'lucide-react';
 
 interface QueuedTaskPreview {
   id: string;
@@ -12,12 +12,6 @@ interface QueuedTaskPreview {
   requiresApproval?: boolean;
   steps: Array<{ title: string }>;
 }
-
-const EXAMPLE_COMMANDS = [
-  'Check my Elpis Property project and fix the payment page issue.',
-  'Prepare my LinkedIn posts for the next seven days.',
-  'Give me a summary of what you completed today.',
-];
 
 const AGENT_LABELS: Record<string, string> = {
   'work-agent': 'Work & Engineering',
@@ -197,213 +191,100 @@ export function VoiceCommandBar({
           : 'Ready';
 
   return (
-    <section className="cc-command-dock cc-rise" aria-label="Command dispatch and AI presence">
-      <div className="cc-presence-grid">
-        <aside className="cc-face-panel" aria-label="AI presence">
-          <div className="cc-face-frame" data-state={presence}>
-            <svg viewBox="0 0 180 220" className="cc-face-svg" data-state={presence} aria-hidden="true">
-              <defs>
-                <radialGradient id="faceGlow" cx="50%" cy="44%" r="58%">
-                  <stop offset="0%" stopColor="#c8a96c" stopOpacity="0.22" />
-                  <stop offset="60%" stopColor="#8fa99a" stopOpacity="0.07" />
-                  <stop offset="100%" stopColor="#08090a" stopOpacity="0" />
-                </radialGradient>
-                <linearGradient id="faceLine" x1="0%" y1="0%" x2="100%" y2="100%">
-                  <stop offset="0%" stopColor="#e3ce9f" />
-                  <stop offset="55%" stopColor="#c8a96c" />
-                  <stop offset="100%" stopColor="#8fa99a" />
-                </linearGradient>
-              </defs>
+    <section className="md-command" aria-label="Command dispatch and AI presence">
+      <form onSubmit={submitCommand} className="md-command-form">
+        <div className="md-command-field" data-state={presence}>
+          <span className="md-command-presence">
+            <span className="md-command-orb" data-state={presence} aria-hidden="true" />
+            <span className="md-command-presence-label">
+              <b>ARIA</b>
+              <i>{stateLabel}</i>
+            </span>
+          </span>
 
-              <circle cx="90" cy="92" r="78" fill="url(#faceGlow)" />
-              <circle className="cc-face-halo" cx="90" cy="92" r="68" />
-              <circle className="cc-face-halo cc-face-halo-inner" cx="90" cy="92" r="57" />
-
-              <path
-                d="M20 220 C30 178 58 158 90 158 C122 158 150 178 160 220"
-                fill="none"
-                stroke="url(#faceLine)"
-                strokeOpacity="0.38"
-                strokeWidth="1.2"
-              />
-              <path
-                d="M90 34 C121 34 141 56 141 92 C141 130 119 157 90 157 C61 157 39 130 39 92 C39 56 59 34 90 34 Z"
-                fill="#0b0d0f"
-                stroke="url(#faceLine)"
-                strokeWidth="1.4"
-              />
-              <path
-                d="M90 34 C110 34 126 45 134 63 C124 54 108 48 90 48 C72 48 56 54 46 63 C54 45 70 34 90 34 Z"
-                fill="#c8a96c"
-                fillOpacity="0.1"
-              />
-              <path
-                d="M90 45 L93.5 52 L90 59 L86.5 52 Z"
-                fill="none"
-                stroke="#c8a96c"
-                strokeOpacity="0.65"
-                strokeWidth="0.9"
-              />
-
-              <path className="cc-face-eye" d="M62 88 Q71 83 80 88" />
-              <path className="cc-face-eye" d="M100 88 Q109 83 118 88" />
-              <circle cx="71" cy="92" r="1.6" fill="#e3ce9f" />
-              <circle cx="109" cy="92" r="1.6" fill="#e3ce9f" />
-
-              <g className="cc-face-mouth">
-                <rect x="78" y="119" width="2.2" height="11" rx="1.1" />
-                <rect x="84" y="116" width="2.2" height="17" rx="1.1" />
-                <rect x="88.9" y="118" width="2.2" height="13" rx="1.1" />
-                <rect x="93.8" y="115" width="2.2" height="19" rx="1.1" />
-                <rect x="99.8" y="120" width="2.2" height="9" rx="1.1" />
-              </g>
-
-              <path
-                d="M52 100 C48 96 48 88 52 84"
-                fill="none"
-                stroke="#8fa99a"
-                strokeOpacity="0.4"
-                strokeWidth="1"
-              />
-              <path
-                d="M128 100 C132 96 132 88 128 84"
-                fill="none"
-                stroke="#8fa99a"
-                strokeOpacity="0.4"
-                strokeWidth="1"
-              />
-              <line className="cc-face-scan" x1="46" y1="60" x2="134" y2="60" />
-            </svg>
-          </div>
-
-          <div className="cc-face-meta">
-            <div className="cc-face-name">ARIA</div>
-            <div className="cc-face-state" data-state={presence}>
-              <span className="cc-live-dot" />
-              {stateLabel}
-            </div>
-          </div>
+          <input
+            ref={inputRef}
+            type="text"
+            className="md-command-input"
+            value={commandText}
+            onChange={(e) => setCommandText(e.target.value)}
+            placeholder={
+              targetAgent
+                ? `Command ${targetAgent.name}…`
+                : 'What should the six departments handle next?'
+            }
+            aria-label="Command input"
+          />
 
           <button
             type="button"
-            className="cc-presence-mic"
+            className="md-command-icon"
             data-listening={listening}
             onClick={startVoiceInput}
             aria-label={listening ? 'Listening' : 'Speak to ARIA'}
           >
-            {listening ? <MicOff size={18} strokeWidth={1.5} /> : <Mic size={18} strokeWidth={1.5} />}
-            <span>{listening ? 'Listening' : 'Speak'}</span>
+            {listening ? <MicOff size={16} strokeWidth={1.5} /> : <Mic size={16} strokeWidth={1.5} />}
           </button>
 
           <button
-            type="button"
-            className="cc-presence-audio"
-            onClick={() => {
-              if (audioEnabled && typeof window !== 'undefined' && 'speechSynthesis' in window) {
-                window.speechSynthesis.cancel();
-              }
-              setAudioEnabled((value) => !value);
-            }}
-            aria-label={audioEnabled ? 'Mute spoken replies' : 'Unmute spoken replies'}
+            type="submit"
+            className="md-command-send"
+            disabled={submitting || commandText.trim().length < 3}
           >
-            {audioEnabled ? <Volume2 size={12} strokeWidth={1.5} /> : <VolumeX size={12} strokeWidth={1.5} />}
-            {audioEnabled ? 'Voice replies on' : 'Voice replies off'}
+            <span>{submitting ? 'Dispatching' : 'Dispatch'}</span>
+            <ArrowUpRight size={15} strokeWidth={1.7} />
           </button>
-        </aside>
+        </div>
+      </form>
 
-        <div className="cc-presence-body">
-          <div className="cc-command-top">
-            <div>
-              <p className="cc-panel-eyebrow">Command presence</p>
-              <h2 className="cc-command-title">Speak or type. ARIA will route the work.</h2>
-            </div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-              {targetAgent && (
-                <span className="cc-command-target">
-                  Routed to {targetAgent.code}
-                  {onClearTargetAgent && (
-                    <button type="button" onClick={onClearTargetAgent} aria-label="Clear targeted agent">
-                      <X size={12} />
-                    </button>
-                  )}
-                </span>
-              )}
-              <span className="cc-command-hint">Durable queue · approval-gated</span>
-            </div>
-          </div>
+      <div className="md-command-meta">
+        <span className="md-command-hint">Durable queue · approval-gated</span>
+        <button
+          type="button"
+          className="md-command-audio"
+          onClick={() => {
+            if (audioEnabled && typeof window !== 'undefined' && 'speechSynthesis' in window) {
+              window.speechSynthesis.cancel();
+            }
+            setAudioEnabled((value) => !value);
+          }}
+          aria-label={audioEnabled ? 'Mute spoken replies' : 'Unmute spoken replies'}
+        >
+          {audioEnabled ? <Volume2 size={12} strokeWidth={1.5} /> : <VolumeX size={12} strokeWidth={1.5} />}
+          {audioEnabled ? 'Voice on' : 'Voice off'}
+        </button>
+      </div>
 
-          {(userMessage || assistantMessage) && (
-            <div className="cc-dialog">
-              {userMessage && (
-                <div className="cc-dialog-line cc-dialog-user">
-                  <span>You</span>
-                  <p>{userMessage}</p>
-                </div>
-              )}
-              {assistantMessage && (
-                <div className="cc-dialog-line cc-dialog-assistant">
-                  <span>ARIA</span>
-                  <p>{assistantMessage}</p>
-                </div>
-              )}
-            </div>
-          )}
-
-          <form onSubmit={submitCommand}>
-            <div className="cc-command-row">
-              <input
-                ref={inputRef}
-                type="text"
-                className="cc-input"
-                value={commandText}
-                onChange={(e) => setCommandText(e.target.value)}
-                placeholder={
-                  targetAgent
-                    ? `Command ${targetAgent.name}...`
-                    : 'What should the six departments handle next?'
-                }
-                aria-label="Command input"
-              />
-              <button
-                type="submit"
-                className="cc-btn cc-btn-primary"
-                disabled={submitting || commandText.trim().length < 3}
-              >
-                <span>{submitting ? 'Dispatching' : 'Dispatch'}</span>
-                <span className="cc-send-icon">
-                  <Send size={14} strokeWidth={1.6} />
-                </span>
-              </button>
-            </div>
-
-            <div className="cc-command-examples">
-              {EXAMPLE_COMMANDS.map((sample) => (
-                <button
-                  key={sample}
-                  type="button"
-                  className="cc-command-example"
-                  onClick={() => setCommandText(sample)}
-                >
-                  {sample.length > 62 ? `${sample.slice(0, 59)}…` : sample}
-                </button>
-              ))}
-            </div>
-          </form>
-
-          {error && (
-            <div role="alert" className="cc-inline-alert">
-              {error}
-            </div>
-          )}
-
-          {queuedTask && (
-            <div className="cc-command-result">
-              <b>Queued with {queuedTask.agentCode}</b> · {queuedTask.status} · Plan:{' '}
-              {queuedTask.steps.map((step) => step.title).join(' → ')}
-            </div>
+      {targetAgent && (
+        <div className="md-command-target">
+          Routing to <b>{targetAgent.name}</b>
+          {onClearTargetAgent && (
+            <button type="button" onClick={onClearTargetAgent} aria-label="Clear targeted agent">
+              <X size={11} />
+            </button>
           )}
         </div>
-      </div>
+      )}
+
+      {assistantMessage && userMessage && (
+        <p className="md-command-reply">
+          <span>ARIA</span>
+          <em>{assistantMessage}</em>
+        </p>
+      )}
+
+      {error && (
+        <div role="alert" className="md-inline-alert">
+          {error}
+        </div>
+      )}
+
+      {queuedTask && (
+        <div className="md-command-result">
+          <b>Queued with {queuedTask.agentCode}</b> · {queuedTask.status} · Plan:{' '}
+          {queuedTask.steps.map((step) => step.title).join(' → ')}
+        </div>
+      )}
     </section>
   );
 }

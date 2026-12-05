@@ -2,7 +2,8 @@
 
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { Lock, Shield } from 'lucide-react';
+import { Lock } from 'lucide-react';
+import { CoreGlyph } from '@/components/CoreGlyph';
 
 export default function LoginPage() {
   const router = useRouter();
@@ -38,108 +39,100 @@ export default function LoginPage() {
   }
 
   return (
-    <main
-      style={{
-        minHeight: '100dvh',
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'center',
-        padding: 16,
-        background: 'var(--bg-canvas)',
-      }}
-    >
-      <div className="cc-card" style={{ width: '100%', maxWidth: 420, padding: 24 }}>
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 16 }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-            <div
-              style={{
-                width: 36,
-                height: 36,
-                borderRadius: 10,
-                background: 'var(--accent-soft)',
-                display: 'grid',
-                placeItems: 'center',
-              }}
-            >
-              <Shield size={18} color="var(--accent)" />
+    <main className="md-login">
+      <div className="md-world" aria-hidden="true" />
+
+      <header className="md-login-top">
+        <span className="md-login-brand">
+          <CoreGlyph size={15} />
+          <b>JNN</b>
+        </span>
+        <span className="md-login-kicker">AI Command Centre</span>
+        <span className="md-login-kicker md-login-kicker-right">Owner access</span>
+      </header>
+
+      <div className="md-login-stage">
+        <section className="md-login-card" aria-labelledby="login-title">
+          <div className="md-login-head">
+            <span className="md-login-glyph">
+              <CoreGlyph size={24} />
+            </span>
+            <div className="md-login-id">
+              <h1 id="login-title">AI Command Centre</h1>
+              <p>Jeremiah Nwabueze Nwite</p>
             </div>
-            <div>
-              <h1 style={{ margin: 0, fontSize: 16, fontWeight: 700 }}>
-                AI Command Centre
-              </h1>
-              <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>
-                Jeremiah Nwabueze Nwite
-              </div>
-            </div>
+            <span className="md-status-pill">
+              <span className="md-live-dot" />
+              Guard
+            </span>
           </div>
-          <span className="cc-pill cc-pill-ok mono" style={{ fontSize: 11 }}>
-            ₦0 GUARD
-          </span>
-        </div>
 
-        <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-          <label style={{ display: 'flex', flexDirection: 'column', gap: 6, fontSize: 13 }}>
-            Owner Email
-            <input
-              type="email"
-              required
-              autoComplete="email"
-              className="cc-input"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              placeholder="jeremiah@commandcentre.local"
-            />
-          </label>
+          <p className="md-login-lede">
+            Six departments, one verified memory. Sign in to open the command deck.
+          </p>
 
-          <label style={{ display: 'flex', flexDirection: 'column', gap: 6, fontSize: 13 }}>
-            Password
-            <input
-              type="password"
-              required
-              autoComplete="current-password"
-              className="cc-input"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              placeholder="Enter owner passphrase"
-            />
-          </label>
+          <form onSubmit={handleSubmit} className="md-login-form">
+            <label className="md-field">
+              <span>Owner email</span>
+              <input
+                type="email"
+                required
+                autoComplete="email"
+                className="cc-input"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                placeholder="jeremiah@commandcentre.local"
+              />
+            </label>
 
-          <label style={{ display: 'flex', flexDirection: 'column', gap: 6, fontSize: 13 }}>
-            Device Label
-            <input
-              type="text"
-              className="cc-input"
-              value={deviceLabel}
-              onChange={(e) => setDeviceLabel(e.target.value)}
-            />
-          </label>
+            <label className="md-field">
+              <span>Password</span>
+              <input
+                type="password"
+                required
+                autoComplete="current-password"
+                className="cc-input"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                placeholder="Enter owner passphrase"
+              />
+            </label>
 
-          {error && (
-            <div
-              role="alert"
-              style={{
-                padding: '9px 12px',
-                borderRadius: 8,
-                background: 'var(--danger-soft)',
-                color: 'var(--danger)',
-                fontSize: 13,
-              }}
-            >
-              {error}
-            </div>
-          )}
+            <label className="md-field">
+              <span>Device label</span>
+              <input
+                type="text"
+                className="cc-input"
+                value={deviceLabel}
+                onChange={(e) => setDeviceLabel(e.target.value)}
+              />
+            </label>
 
-          <button
-            type="submit"
-            className="cc-btn cc-btn-primary"
-            disabled={loading}
-            style={{ marginTop: 4, width: '100%' }}
-          >
-            <Lock size={15} />
-            <span>{loading ? 'Verifying...' : 'Sign in to Command Centre'}</span>
-          </button>
-        </form>
+            {error && (
+              <div role="alert" className="md-inline-alert">
+                {error}
+              </div>
+            )}
+
+            <button type="submit" className="md-btn md-btn-solid md-login-submit" disabled={loading}>
+              <Lock size={14} strokeWidth={1.6} />
+              <span>{loading ? 'Verifying…' : 'Sign in to Command Centre'}</span>
+            </button>
+          </form>
+
+          <div className="md-login-foot">
+            <span>
+              <span className="md-live-dot" /> Secure session · HttpOnly
+            </span>
+            <span className="mono">Lagos · WAT</span>
+          </div>
+        </section>
       </div>
+
+      <footer className="md-login-corner">
+        <span>JNN AI OS · v3.0</span>
+        <span>Zero-budget guard active</span>
+      </footer>
     </main>
   );
 }
