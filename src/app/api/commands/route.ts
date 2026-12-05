@@ -1,11 +1,11 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
-import { query, withTransaction } from '@/db/pool';
+import { query } from '@/db/pool';
 import { getClientIp, getCurrentSessionUser } from '@/lib/security/auth';
 import { validateSameOrigin } from '@/lib/security/csrf';
 import { recordAuditLog } from '@/lib/security/audit';
 import { detectPromptInjectionSignals } from '@/lib/security/untrusted';
-import { interpretAndPlanCommand } from '@/lib/orchestration/planner';
+import { enqueueCommand } from '@/lib/orchestration/queue';
 
 const commandSchema = z.object({
   commandText: z.string().min(3).max(2000),
@@ -40,68 +40,10 @@ export async function POST(request: NextRequest) {
 
   const trimmed = body.commandText.trim();
   const injectionSignals = detectPromptInjectionSignals(trimmed);
-  const plan = await interpretAndPlanCommand({
+  const created = await enqueueCommand({
     ownerUserId: user.id,
     commandText: trimmed,
     targetAgentCode: body.targetAgentCode,
-  });
-
-  const created = await withTransaction(async (client) => {
-    const agentRes = await client.query<{ id: string }>(
-      'SELECT id FROM agent_profiles WHERE owner_user_id = $1 AND code = $2 LIMIT 1',
-      [user.id, plan.agentCode],
-    );
-
-    const taskRes = await client.query<{ id: string; status: string; title: string }>(
-      `INSERT INTO tasks (
-         owner_user_id, agent_profile_id, category, title, command_text,
-         execution_plan, status, current_step
-       ) VALUES ($1, $2, $3, $4, $5, $6::jsonb, 'queued', $7)
-       RETURNING id, status, title`,
-      [
-        user.id,
-        agentRes.rows[0]?.id ?? null,
-        plan.category,
-        trimmed.length > 90 ? `${trimmed.slice(0, 87)}...` : trimmed,
-        trimmed,
-        JSON.stringify(plan.steps),
-        plan.steps[0]?.title ?? 'Queued for worker',
-      ],
-    );
-
-    const taskId = taskRes.rows[0]!.id;
-
-    for (let i = 0; i < plan.steps.length; i++) {
-      await client.query(
-        `INSERT INTO task_steps (task_id, step_order, title, status)
-         VALUES ($1, $2, $3, 'pending')`,
-        [taskId, i + 1, plan.steps[i]!.title],
-      );
-    }
-
-    await client.query(
-      `INSERT INTO task_logs (task_id, level, message, context)
-       VALUES ($1, 'info', 'Command interpreted, planned, and queued in PostgreSQL.', $2::jsonb)`,
-      [
-        taskId,
-        JSON.stringify({
-          agentCode: plan.agentCode,
-          recalledMemoryCount: plan.recalledMemoryCount,
-          requiresApproval: plan.requiresApproval,
-          injectionSignals,
-        }),
-      ],
-    );
-
-    return {
-      id: taskId,
-      status: taskRes.rows[0]!.status,
-      title: taskRes.rows[0]!.title,
-      category: plan.category,
-      agentCode: plan.agentCode,
-      requiresApproval: plan.requiresApproval,
-      steps: plan.steps,
-    };
   });
 
   await recordAuditLog({
@@ -111,10 +53,27 @@ export async function POST(request: NextRequest) {
     resourceId: created.id,
     outcome: 'allowed',
     ipAddress: getClientIp(request),
-    details: { category: created.category, agentCode: created.agentCode },
+    details: {
+      category: created.category,
+      agentCode: created.agentCode,
+      injectionSignals,
+    },
   });
 
-  return NextResponse.json({ task: created }, { status: 201 });
+  return NextResponse.json(
+    {
+      task: {
+        id: created.id,
+        status: created.status,
+        title: created.title,
+        category: created.category,
+        agentCode: created.agentCode,
+        requiresApproval: created.requiresApproval,
+        steps: created.steps,
+      },
+    },
+    { status: 201 },
+  );
 }
 
 export async function GET(request: NextRequest) {

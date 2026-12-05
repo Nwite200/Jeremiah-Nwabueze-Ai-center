@@ -140,6 +140,58 @@ export async function claimAndExecuteNextTask(
       [task.id],
     );
 
+    const approvalRes = await query<{ id: string; status: string }>(
+      `SELECT id, status FROM approvals
+       WHERE task_id = $1 ORDER BY created_at DESC LIMIT 1`,
+      [task.id],
+    );
+    const latestApproval = approvalRes.rows[0];
+    const approvedExplicitly = latestApproval?.status === 'approved';
+
+    if (approvalCheck.requiresApproval && !approvedExplicitly) {
+      if (!latestApproval) {
+        await withTransaction(async (client) => {
+          await client.query(
+            `INSERT INTO approvals (
+               owner_user_id, task_id, department, action_type, risk_level, title, summary, payload
+             ) VALUES ($1, $2, $3, 'orchestrated_action', 'high', $4, $5, $6::jsonb)`,
+            [
+              task.ownerUserId,
+              task.id,
+              department,
+              `Approval required: ${task.title}`,
+              approvalCheck.reason ?? 'Owner approval required before execution.',
+              JSON.stringify({ agentCode, commandText: task.commandText }),
+            ],
+          );
+
+          await client.query(
+            `INSERT INTO notifications (owner_user_id, department, severity, title, body, action_url)
+             VALUES ($1, $2, 'urgent', $3, $4, '/')`,
+            [
+              task.ownerUserId,
+              department,
+              `Approval Gate: ${task.title}`,
+              approvalCheck.reason ?? 'Requires your approval before proceeding.',
+            ],
+          );
+        });
+      }
+
+      await query(
+        `UPDATE tasks
+         SET status = 'awaiting_approval',
+             current_step = 'Awaiting explicit owner approval',
+             locked_by = NULL,
+             locked_at = NULL,
+             updated_at = NOW()
+         WHERE id = $1`,
+        [task.id],
+      );
+
+      return { processed: true, taskId: task.id, finalStatus: 'awaiting_approval' };
+    }
+
     const memories = await recallRelevantMemories({
       ownerUserId: task.ownerUserId,
       searchText: task.commandText,
@@ -175,48 +227,6 @@ export async function claimAndExecuteNextTask(
           }),
         ],
       );
-    }
-
-    if (approvalCheck.requiresApproval) {
-      await withTransaction(async (client) => {
-        await client.query(
-          `INSERT INTO approvals (
-             owner_user_id, task_id, department, action_type, risk_level, title, summary, payload
-           ) VALUES ($1, $2, $3, 'orchestrated_action', 'high', $4, $5, $6::jsonb)`,
-          [
-            task.ownerUserId,
-            task.id,
-            department,
-            `Approval required: ${task.title}`,
-            approvalCheck.reason ?? 'Owner approval required before execution.',
-            JSON.stringify({ agentCode, commandText: task.commandText }),
-          ],
-        );
-
-        await client.query(
-          `UPDATE tasks
-           SET status = 'awaiting_approval',
-               current_step = 'Awaiting explicit owner approval',
-               locked_by = NULL,
-               locked_at = NULL,
-               updated_at = NOW()
-           WHERE id = $1`,
-          [task.id],
-        );
-
-        await client.query(
-          `INSERT INTO notifications (owner_user_id, department, severity, title, body, action_url)
-           VALUES ($1, $2, 'urgent', $3, $4, '/')`,
-          [
-            task.ownerUserId,
-            department,
-            `Approval Gate: ${task.title}`,
-            approvalCheck.reason ?? 'Requires your approval before proceeding.',
-          ],
-        );
-      });
-
-      return { processed: true, taskId: task.id, finalStatus: 'awaiting_approval' };
     }
 
     const memorySummary =

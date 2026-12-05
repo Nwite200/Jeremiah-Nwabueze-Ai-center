@@ -2,7 +2,7 @@
   "name": "jeremiah-ai-command-centre",
   "version": "0.1.0",
   "private": true,
-  "description": "Jeremiah Nwabueze Nwite AI Command Centre — Cloud-first personal AI operations platform",
+  "description": "Jeremiah Nwabueze Nwite AI Command Centre \u2014 Cloud-first personal AI operations platform",
   "scripts": {
     "dev": "next dev",
     "build": "next build",
@@ -12,7 +12,7 @@
     "db:migrate": "tsx src/db/migrate.ts",
     "db:seed": "tsx src/db/seed.ts",
     "worker": "tsx src/worker/index.ts",
-    "test": "tsx --test tests/phase1.test.ts tests/phase2.test.ts tests/phase3.test.ts"
+    "test": "tsx --test tests/phase1.test.ts tests/phase2.test.ts tests/phase3.test.ts tests/phase4.test.ts"
   },
   "dependencies": {
     "lucide-react": "^0.475.0",

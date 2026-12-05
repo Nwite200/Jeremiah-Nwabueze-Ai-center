@@ -7,6 +7,7 @@ export const metadata: Metadata = {
   description:
     'Cloud-first personal AI operations platform across Software Engineering, Personal Brand, Meetings, Academy & Mentorship, Productivity, and Reporting.',
   manifest: '/manifest.webmanifest',
+  icons: { icon: '/icon.svg' },
   appleWebApp: {
     capable: true,
     statusBarStyle: 'black-translucent',

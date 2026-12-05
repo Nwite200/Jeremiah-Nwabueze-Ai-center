@@ -17,6 +17,11 @@ Cloud-first, hosting-independent, mobile-first Progressive Web Application (PWA)
 - **Phase 3 — AI Work & Software Development (Complete):** [docs/PHASE_3_WORK_DEPARTMENT.md](docs/PHASE_3_WORK_DEPARTMENT.md)
   - Encrypted GitHub connections, repository discovery, Project Intelligence Profiles, isolated workspaces, safe build/test/lint execution, reviewable code-change drafts, and draft PR creation
   - Live dashboards at `/work-agent` and `/projects`
+- **Phase A — ARIA Executive Agent (implemented):** [docs/MASTER_AUDIT_AND_ROADMAP.md](docs/MASTER_AUDIT_AND_ROADMAP.md)
+  - Persistent conversation threads (`agent_threads`, `agent_messages`), owner portrait identity, thinking states and quick prompts
+  - Voice input and spoken replies, always-reply fallback when the core is degraded
+  - Every request is routed through the shared command planner and task queue
+  - Risk gating at enqueue: production deploys, destructive data, DNS and credential changes create the approval row immediately and cannot be claimed by the worker before approval
 
 ## Quick Start
 

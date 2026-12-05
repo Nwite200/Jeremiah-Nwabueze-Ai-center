@@ -2,7 +2,6 @@
 
 import { useState } from 'react';
 import { Brain, ChevronDown, ChevronUp, Cpu, KeyRound, RefreshCw, Trash2 } from 'lucide-react';
-import { VoiceCommandBar } from './VoiceCommandBar';
 
 interface TaskRow {
   id: string;
@@ -152,8 +151,6 @@ export function AssistantClient({
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
-      <VoiceCommandBar onTaskQueued={refreshTasks} />
-
       <div className="cc-grid-2">
         {/* Execution History & Step Inspector */}
         <section className="cc-card">

@@ -112,10 +112,37 @@ export function detectApprovalRequirement(text: string, agentCode: AgentCode): {
   reason: string | null;
 } {
   const lower = text.toLowerCase();
-  if (/(deploy\s+to\s+production|production\s+deploy|drop\s+table|destructive\s+migration)/.test(lower)) {
+  const mentionsProduction = /(production|prod\b|live\s+site|live\s+environment|main\s+branch)/.test(lower);
+  const isDeploymentAction = /(deploy|release|ship|push\s+live|promote|rollback|go\s+live)/.test(lower);
+  const isDestructive = /(drop\s+table|truncate|wipe|reset\s+(the\s+)?database|destructive\s+migration|delete\s+(all\s+)?(data|records|accounts|users))/.test(lower);
+  const isDnsChange = /(change|update|edit|point|move).{0,24}(dns|nameserver|domain|a\s+record|cname)/.test(lower);
+  const isCredentialChange = /(rotate|revoke|reset|delete|change).{0,24}(credential|secret|api\s*key|password|access\s+token)/.test(lower);
+
+  if (mentionsProduction && isDeploymentAction) {
     return {
       requiresApproval: true,
-      reason: 'Production deployments and destructive database changes require explicit owner approval.',
+      reason: 'Production deployments require explicit owner approval before the worker can execute.',
+    };
+  }
+
+  if (isDestructive) {
+    return {
+      requiresApproval: true,
+      reason: 'Destructive database changes require explicit owner approval.',
+    };
+  }
+
+  if (isDnsChange) {
+    return {
+      requiresApproval: true,
+      reason: 'DNS and domain changes require explicit owner approval.',
+    };
+  }
+
+  if (isCredentialChange) {
+    return {
+      requiresApproval: true,
+      reason: 'Credential, secret and password changes require explicit owner approval.',
     };
   }
   if (/(sign\s+contract|make\s+payment|financial\s+commitment|refund|tuition\s+dispute|issue\s+certificate)/.test(lower)) {
