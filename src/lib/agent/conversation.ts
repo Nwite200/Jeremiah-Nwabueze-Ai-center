@@ -280,7 +280,7 @@ function looksConversational(text: string): 'status' | 'approvals' | 'capabiliti
   if (/^(thanks|thank you|nice|great|well done|perfect|okay|ok)\b[!. ]*$/.test(t)) {
     return 'thanks';
   }
-  if (/(who are you|what can you do|what do you do|your capabilities|how do you work|help me understand you)/.test(t)) {
+  if (/(introduce yourself|tell me about yourself|who are you|what can you do|what do you do|your capabilities|how do you work|help me understand you)/.test(t)) {
     return 'capabilities';
   }
   if (/(what needs my approval|pending approval|approval gate|what.*waiting for me)/.test(t)) {
