@@ -5496,7 +5496,7 @@ body {
   display: flex;
   flex-direction: column;
   min-width: 0;
-  height: clamp(560px, 68vh, 720px);
+  height: clamp(490px, 57vh, 630px);
   border: 1px solid var(--md-line);
   border-radius: 20px;
   background:
@@ -6251,7 +6251,7 @@ body {
     max-height: 420px;
   }
   .agent-chat {
-    height: min(70vh, 640px);
+    height: min(64vh, 600px);
   }
   .agent-msg-body {
     max-width: 88%;
@@ -6305,5 +6305,312 @@ body {
   .agent-msg-body,
   .agent-msg-user .agent-msg-body {
     max-width: 100%;
+  }
+}
+
+/* ---------- daily briefing ---------- */
+.briefing {
+  position: relative;
+  padding: 16px 20px 14px;
+  border: 1px solid var(--md-line);
+  border-radius: 18px;
+  background:
+    radial-gradient(70% 90% at 100% 0%, rgba(255, 106, 77, 0.08), transparent 56%),
+    radial-gradient(70% 80% at 0% 0%, rgba(122, 162, 255, 0.07), transparent 58%),
+    linear-gradient(180deg, rgba(17, 27, 46, 0.72), rgba(9, 15, 28, 0.6));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05);
+}
+
+.briefing-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 20px;
+}
+
+.briefing-copy {
+  min-width: 0;
+}
+
+.briefing h2 {
+  margin: 8px 0 0;
+  font-size: clamp(1.3rem, 1.7vw, 1.55rem);
+  font-weight: 500;
+  letter-spacing: -0.03em;
+  line-height: 1.15;
+  color: #f4f8ff;
+}
+
+.briefing h2 span {
+  color: #d8e6ff;
+  background: linear-gradient(96deg, #ffffff 4%, #b9d3ff 55%, #ffb6a3 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+
+.briefing-intro {
+  margin: 7px 0 0;
+  max-width: 92ch;
+  font-size: 10px;
+  line-height: 1.6;
+  color: var(--text-secondary);
+}
+
+.briefing-intro b {
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  color: #ffc4b2;
+}
+
+.briefing-audio {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 32px;
+  padding: 0 13px;
+  border-radius: 999px;
+  border: 1px solid rgba(160, 195, 245, 0.24);
+  background: rgba(122, 162, 255, 0.08);
+  color: #d6e4fb;
+  font-size: 8.5px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background-color 200ms ease, border-color 200ms ease;
+}
+
+.briefing-audio:hover {
+  background: rgba(122, 162, 255, 0.14);
+  border-color: rgba(170, 205, 255, 0.4);
+}
+
+.briefing-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+  gap: 16px 28px;
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid rgba(158, 190, 235, 0.09);
+}
+
+.briefing-col {
+  min-width: 0;
+}
+
+.briefing-label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  font-size: 7px;
+  font-weight: 500;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: rgba(150, 172, 200, 0.9);
+}
+
+.briefing-label svg {
+  color: rgba(140, 175, 235, 0.85);
+}
+
+.briefing-label-spaced {
+  margin-top: 12px;
+}
+
+.briefing-list {
+  list-style: none;
+  margin: 8px 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.briefing-list li {
+  display: grid;
+  grid-template-columns: 58px minmax(0, 1fr);
+  gap: 10px;
+  align-items: start;
+}
+
+.briefing-list li > span:last-child {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+
+.briefing-time {
+  padding-top: 1px;
+  font-size: 7.5px;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  color: rgba(140, 160, 190, 0.9);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.briefing-list b {
+  font-size: 10.5px;
+  font-weight: 500;
+  line-height: 1.35;
+  color: #dbe6f7;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.briefing-list i {
+  font-style: normal;
+  font-size: 8px;
+  color: var(--text-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.briefing-list li[data-kind='gate'] b {
+  color: #ffc4b2;
+}
+
+.briefing-list li[data-kind='gate'] .briefing-time {
+  color: #ff9a80;
+}
+
+.briefing-list-compact {
+  gap: 5px;
+}
+
+.briefing-empty {
+  margin: 8px 0 0;
+  font-size: 9.5px;
+  line-height: 1.6;
+  color: var(--text-muted);
+}
+
+.briefing-counts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  margin-top: 10px;
+  padding-top: 9px;
+  border-top: 1px solid rgba(158, 190, 235, 0.07);
+  font-family: var(--font-data);
+  font-size: 7.5px;
+  color: var(--text-muted);
+}
+
+.briefing-counts > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.briefing-counts b {
+  font-size: 11px;
+  font-weight: 400;
+  color: #dbe6f7;
+}
+
+.briefing-counts [data-tone='ok'] {
+  color: #7fdcb6;
+}
+
+.briefing-counts [data-tone='warn'] {
+  color: #efb35f;
+}
+
+@media (max-width: 820px) {
+  .briefing-grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 14px;
+  }
+  .briefing-top {
+    flex-direction: column;
+    gap: 12px;
+  }
+  .briefing-audio {
+    align-self: flex-start;
+  }
+}
+
+@media (max-width: 640px) {
+  .briefing {
+    padding: 18px 16px 16px;
+  }
+  .briefing-list b {
+    white-space: normal;
+  }
+}
+
+/* ---------- agent project context ---------- */
+.agent-context {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 16px 0;
+  min-width: 0;
+}
+
+.agent-context-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 7px;
+  font-weight: 500;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.agent-context-label svg {
+  color: rgba(140, 175, 235, 0.85);
+}
+
+.agent-context-select {
+  flex: 1;
+  min-width: 0;
+  height: 28px;
+  padding: 0 9px;
+  border-radius: 8px;
+  border: 1px solid rgba(158, 190, 235, 0.14);
+  background: rgba(6, 11, 21, 0.55);
+  color: #cfdcf1;
+  font-size: 9px;
+  letter-spacing: 0.01em;
+  color-scheme: dark;
+  cursor: pointer;
+}
+
+.agent-context-select:focus {
+  outline: none;
+  border-color: rgba(140, 180, 255, 0.5);
+}
+
+.agent-context-link {
+  font-size: 7.5px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #ffb6a3;
+  white-space: nowrap;
+}
+
+.agent-context-link:hover {
+  color: #ffd0c2;
+}
+
+@media (max-width: 720px) {
+  .agent-context {
+    padding-left: 12px;
+    padding-right: 12px;
+  }
+  .agent-context-label {
+    display: none;
   }
 }

@@ -8,6 +8,7 @@ import { listAgentMessages, respondToOwner } from '@/lib/agent/conversation';
 
 const messageSchema = z.object({
   message: z.string().trim().min(1).max(2000),
+  projectId: z.string().uuid().optional(),
 });
 
 export async function POST(request: NextRequest) {
@@ -43,6 +44,7 @@ export async function POST(request: NextRequest) {
     const turn = await respondToOwner({
       ownerUserId: user.id,
       message: body.message,
+      projectId: body.projectId,
     });
 
     if (turn.agentMessage.meta && 'taskStatus' in turn.agentMessage.meta) {

@@ -19,9 +19,17 @@ Cloud-first, hosting-independent, mobile-first Progressive Web Application (PWA)
   - Live dashboards at `/work-agent` and `/projects`
 - **Phase A — ARIA Executive Agent (implemented):** [docs/MASTER_AUDIT_AND_ROADMAP.md](docs/MASTER_AUDIT_AND_ROADMAP.md)
   - Persistent conversation threads (`agent_threads`, `agent_messages`), owner portrait identity, thinking states and quick prompts
+  - Daily spoken briefing with the owner's full name, what ARIA can do, today's agenda, upcoming days and current plans
   - Voice input and spoken replies, always-reply fallback when the core is degraded
+  - Explicit project context in chat; work tasks pause honestly when no repository is linked
+  - Real repository inspection in the worker (Project Intelligence Profile from GitHub or a local workspace)
   - Every request is routed through the shared command planner and task queue
   - Risk gating at enqueue: production deploys, destructive data, DNS and credential changes create the approval row immediately and cannot be claimed by the worker before approval
+
+## Operations
+
+- **[Setup & Operations runbook](docs/SETUP_AND_OPERATIONS.md)** — accounts and keys, local run, Docker Compose, 24/7 hosting, GitHub token scopes, backups and restore.
+- **[Master audit & roadmap](docs/MASTER_AUDIT_AND_ROADMAP.md)** — verified feature matrix, critical findings, security/cost assessment and phased plan.
 
 ## Quick Start
 

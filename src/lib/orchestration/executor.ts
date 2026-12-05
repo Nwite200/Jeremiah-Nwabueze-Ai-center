@@ -3,6 +3,7 @@ import { runBudgetedAIInference } from '@/lib/ai/router';
 import { detectPromptInjectionSignals } from '@/lib/security/untrusted';
 import { recallRelevantMemories } from './memory';
 import { detectApprovalRequirement, selectAgentCode } from './planner';
+import { inspectRepository } from '@/lib/work/service';
 
 export interface ClaimedTask {
   id: string;
@@ -11,6 +12,7 @@ export interface ClaimedTask {
   category: string;
   title: string;
   commandText: string;
+  projectId: string | null;
   attemptCount: number;
   maxAttempts: number;
 }
@@ -40,8 +42,10 @@ async function claimNextTask(
       command_text: string;
       attempt_count: number;
       max_attempts: number;
+      project_id: string | null;
     }>(
-      `SELECT id, owner_user_id, agent_profile_id, category, title, command_text, attempt_count, max_attempts
+      `SELECT id, owner_user_id, agent_profile_id, category, title, command_text,
+              attempt_count, max_attempts, project_id
        FROM tasks
        WHERE status IN ('queued', 'retrying')
          AND ($1::uuid IS NULL OR id = $1::uuid)
@@ -84,10 +88,73 @@ async function claimNextTask(
       category: row.category,
       title: row.title,
       commandText: row.command_text,
+      projectId: row.project_id,
       attemptCount: row.attempt_count + 1,
       maxAttempts: row.max_attempts,
     };
   });
+}
+
+
+interface WorkProjectContext {
+  id: string;
+  name: string;
+  slug: string;
+  repositoryId: string | null;
+  repoOwner: string | null;
+  repoName: string | null;
+}
+
+async function resolveWorkProject(task: ClaimedTask): Promise<WorkProjectContext | null> {
+  const res = await query<{
+    id: string;
+    name: string;
+    slug: string;
+    repository_id: string | null;
+    repo_owner: string | null;
+    repo_name: string | null;
+  }>(
+    `SELECT p.id, p.name, p.slug,
+            r.id AS repository_id, r.repo_owner, r.repo_name
+     FROM projects p
+     LEFT JOIN LATERAL (
+       SELECT id, repo_owner, repo_name
+       FROM repositories
+       WHERE project_id = p.id
+       ORDER BY created_at ASC
+       LIMIT 1
+     ) r ON TRUE
+     WHERE p.owner_user_id = $1
+     ORDER BY p.updated_at DESC`,
+    [task.ownerUserId],
+  );
+
+  const projects: WorkProjectContext[] = res.rows.map((row) => ({
+    id: row.id,
+    name: row.name,
+    slug: row.slug,
+    repositoryId: row.repository_id,
+    repoOwner: row.repo_owner,
+    repoName: row.repo_name,
+  }));
+
+  if (task.projectId) {
+    return projects.find((project) => project.id === task.projectId) ?? null;
+  }
+
+  const lower = task.commandText.toLowerCase();
+  const mentions = projects.filter(
+    (project) =>
+      lower.includes(project.name.toLowerCase()) ||
+      (project.slug.length > 2 && lower.includes(project.slug.toLowerCase())),
+  );
+
+  if (mentions.length > 0) {
+    return mentions.find((project) => project.repositoryId) ?? mentions[0] ?? null;
+  }
+
+  if (projects.length === 1) return projects[0] ?? null;
+  return null;
 }
 
 export async function claimAndExecuteNextTask(
@@ -192,6 +259,126 @@ export async function claimAndExecuteNextTask(
       return { processed: true, taskId: task.id, finalStatus: 'awaiting_approval' };
     }
 
+    let workReport: string | null = null;
+
+    const wantsRepositoryInspection =
+      /\b(inspect|audit|analyse|analyze|review|investigate|check|compare|diagnose|fix|bug|issue|error|failing|broken|repository|repo|codebase)\b/.test(
+        task.commandText.toLowerCase(),
+      );
+
+    if (agentCode === 'work-agent' && wantsRepositoryInspection) {
+      const project = await resolveWorkProject(task);
+
+      if (!project) {
+        const message =
+          'No project context is linked. Register the project and repository in Work Agent before asking for engineering work.';
+        await query(
+          `UPDATE tasks
+           SET status = 'paused', current_step = 'Project context required',
+               error_message = $2, locked_by = NULL, locked_at = NULL, updated_at = NOW()
+           WHERE id = $1`,
+          [task.id, message],
+        );
+        await query(
+          `INSERT INTO task_logs (task_id, level, message, context)
+           VALUES ($1, 'warn', $2, $3::jsonb)`,
+          [task.id, message, JSON.stringify({ reason: 'missing_project' })],
+        );
+        await query(
+          `INSERT INTO notifications (owner_user_id, department, severity, title, body, action_url)
+           VALUES ($1, 'work', 'warning', $2, $3, '/projects')`,
+          [task.ownerUserId, `Project context needed: ${task.title}`, message],
+        );
+        return { processed: true, taskId: task.id, finalStatus: 'paused' };
+      }
+
+      if (!project.repositoryId) {
+        const message = `Project "${project.name}" has no repository linked. Link a GitHub repository, then retry the task.`;
+        await query(
+          `UPDATE tasks
+           SET status = 'paused', current_step = 'Repository link required',
+               error_message = $2, locked_by = NULL, locked_at = NULL, updated_at = NOW()
+           WHERE id = $1`,
+          [task.id, message],
+        );
+        await query(
+          `INSERT INTO task_logs (task_id, level, message, context)
+           VALUES ($1, 'warn', $2, $3::jsonb)`,
+          [task.id, message, JSON.stringify({ reason: 'missing_repository', projectId: project.id })],
+        );
+        await query(
+          `INSERT INTO notifications (owner_user_id, department, severity, title, body, action_url)
+           VALUES ($1, 'work', 'warning', $2, $3, '/projects')`,
+          [task.ownerUserId, `Repository link needed: ${project.name}`, message],
+        );
+        return { processed: true, taskId: task.id, finalStatus: 'paused' };
+      }
+
+      try {
+        const profile = await inspectRepository({
+          repositoryId: project.repositoryId,
+          ownerUserId: task.ownerUserId,
+          useWorkspaceFallback: true,
+        });
+
+        const stack = [
+          ...profile.detectedStack.frameworks,
+          ...profile.detectedStack.languages,
+        ]
+          .filter(Boolean)
+          .join(', ');
+
+        workReport = [
+          `Project: ${project.name} (${project.repoOwner}/${project.repoName})`,
+          `Default branch: ${profile.defaultBranch}`,
+          `Detected stack: ${stack || 'not detected'}`,
+          `Commands — test: ${profile.commands.test ?? 'not detected'} · build: ${profile.commands.build ?? 'not detected'} · lint: ${profile.commands.lint ?? 'not detected'}`,
+          `Files inspected: ${profile.fileCount}`,
+          `Risk notes: ${profile.riskNotes.length > 0 ? profile.riskNotes.join(' | ') : 'none recorded'}`,
+          `Repository summary: ${profile.summary}`,
+          'This pass inspected the repository and verified its current state. No code changes were applied yet.',
+        ].join('\n');
+
+        await query(
+          `INSERT INTO task_logs (task_id, level, message, context)
+           VALUES ($1, 'info', $2, $3::jsonb)`,
+          [
+            task.id,
+            `Repository inspected live (${profile.fileCount} files, ${profile.riskNotes.length} risk notes).`,
+            JSON.stringify({
+              projectId: project.id,
+              projectName: project.name,
+              repositoryId: project.repositoryId,
+              fileCount: profile.fileCount,
+              frameworks: profile.detectedStack.frameworks,
+              riskNotes: profile.riskNotes,
+            }),
+          ],
+        );
+      } catch (error) {
+        const message =
+          error instanceof Error ? error.message : 'Repository inspection failed.';
+        await query(
+          `UPDATE tasks
+           SET status = 'paused', current_step = $2,
+               error_message = $3, locked_by = NULL, locked_at = NULL, updated_at = NOW()
+           WHERE id = $1`,
+          [task.id, `Inspection blocked: ${message}`, message],
+        );
+        await query(
+          `INSERT INTO task_logs (task_id, level, message, context)
+           VALUES ($1, 'error', $2, $3::jsonb)`,
+          [task.id, message, JSON.stringify({ projectId: project.id, repositoryId: project.repositoryId })],
+        );
+        await query(
+          `INSERT INTO notifications (owner_user_id, department, severity, title, body, action_url)
+           VALUES ($1, 'work', 'warning', $2, $3, '/work-agent')`,
+          [task.ownerUserId, `Inspection blocked: ${project.name}`, message],
+        );
+        return { processed: true, taskId: task.id, finalStatus: 'paused' };
+      }
+    }
+
     const memories = await recallRelevantMemories({
       ownerUserId: task.ownerUserId,
       searchText: task.commandText,
@@ -224,6 +411,7 @@ export async function claimAndExecuteNextTask(
           JSON.stringify({
             verified: true,
             recalledMemories: memories.length,
+            ...(workReport ? { workReport } : {}),
           }),
         ],
       );
@@ -234,22 +422,33 @@ export async function claimAndExecuteNextTask(
         ? memories.map((m) => `- [${m.memoryScope}/${m.memoryKey}] ${m.content}`).join('\n')
         : 'No matching verified memory entries yet.';
 
-    const deterministicSummary = [
-      `Agent: ${agent?.name ?? agentCode} (${department})`,
-      `Command: ${task.commandText}`,
-      `Recalled Memory (${memories.length} entries):`,
-      memorySummary,
-      `Workspace Telemetry: ${stats?.completed_today ?? 0} completed tasks, ${stats?.active_projects ?? 0} active projects, ${stats?.pending_approvals ?? 0} pending approvals.`,
-      `Status: Plan verified and ready under ₦0 Zero-Budget policy.`,
-    ].join('\n');
+    const deterministicSummary = workReport
+      ? [
+          `Agent: ${agent?.name ?? agentCode} (${department})`,
+          `Command: ${task.commandText}`,
+          '',
+          workReport,
+          '',
+          `Recalled Memory: ${memories.length} verified entries.`,
+          `Workspace Telemetry: ${stats?.completed_today ?? 0} completed tasks, ${stats?.active_projects ?? 0} active projects, ${stats?.pending_approvals ?? 0} pending approvals.`,
+          `Status: Repository inspection verified under the ₦0 Zero-Budget policy. No code was modified or deployed.`,
+        ].join('\n')
+      : [
+          `Agent: ${agent?.name ?? agentCode} (${department})`,
+          `Command: ${task.commandText}`,
+          `Recalled Memory (${memories.length} entries):`,
+          memorySummary,
+          `Workspace Telemetry: ${stats?.completed_today ?? 0} completed tasks, ${stats?.active_projects ?? 0} active projects, ${stats?.pending_approvals ?? 0} pending approvals.`,
+          `Status: Plan verified and ready under ₦0 Zero-Budget policy.`,
+        ].join('\n');
 
     const inference = await runBudgetedAIInference({
       ownerUserId: task.ownerUserId,
       department,
       taskId: task.id,
       request: {
-        systemPrompt: `You are ${agent?.name ?? agentCode} in Jeremiah Nwabueze Nwite's AI Command Centre. Respond concisely, factually, and strictly obey zero-budget, non-fabrication, and approval-gate rules.`,
-        userPrompt: `Command: ${task.commandText}\n\nVerified Context:\n${memorySummary}\n\nProduce an actionable execution report.`,
+        systemPrompt: `You are ${agent?.name ?? agentCode} in Jeremiah Nwabueze Nwite's AI Command Centre. Respond concisely and factually. Never claim code was modified, committed, tested, or deployed unless the verified context explicitly states it. Obey zero-budget, non-fabrication, and approval-gate rules.`,
+        userPrompt: `Command: ${task.commandText}\n\nVerified Context:\n${memorySummary}\n\nRepository inspection findings:\n${workReport ?? 'No repository inspection was performed for this task.'}\n\nProduce an accurate execution report. If this pass was inspection-only, say so plainly.`,
       },
       deterministicFallbackSummary: deterministicSummary,
     });

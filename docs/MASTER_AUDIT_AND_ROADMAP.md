@@ -47,14 +47,14 @@ Verdict: **secure foundation + orchestration prototype + strong interface**, cur
 **Baseline verification**
 - `npx tsc --noEmit` — clean
 - `npm run build` — passes
-- `npm test` — **16/16 pass** at audit start; **19/19 pass** after the ARIA pass (3 new agent/approval tests)
+- `npm test` — **16/16 pass** at audit start; **20/20 pass** after the ARIA + project-context pass
 - `/api/health` — `database: connected`, worker heartbeat present
 
 ---
 
 ## 2. Feature matrix against the directive
 
-### A. Remote Project Control Agent — **~25%**
+### A. Remote Project Control Agent — **~35%**
 | Requirement | Status |
 |---|---|
 | Register projects / clients | Partial (table + `/projects` UI) |
@@ -62,7 +62,7 @@ Verdict: **secure foundation + orchestration prototype + strong interface**, cur
 | Branches, code read | Implemented |
 | Project-specific instructions/docs | Partial (profile columns, no editor) |
 | Read & trace code across stack | **Missing** |
-| Reproduce bugs / inspect logs | **Missing** |
+| Reproduce bugs / inspect logs | Partial (real repository inspection + profile; no log reproduction) |
 | Propose & apply code changes | Partial (draft artifacts, no real patch loop) |
 | Branch + commit + PR | Partial (draft PR via API, no authored commits) |
 | Run project tests/lint/build | Partial (safe command runner exists; not wired into a real fix loop) |
@@ -184,7 +184,11 @@ Calendar/meeting OAuth, transcription, action items; email triage; course delive
 - Added the ARIA workspace: portrait, thinking states, task plan cards, voice input and spoken replies, persistent thread, quick prompts.
 - Refactored command enqueueing into a shared service so chat and the command bar use the same path.
 - Hardened the approval gate: high-risk commands (production deploy, destructive data, DNS, credentials) now create the approval row **at enqueue time** and the task is `awaiting_approval` immediately, so the worker cannot claim or execute it before the owner signs. The executor also refuses to run such a task unless an approved decision exists, and approval requeues it. Verified end-to-end: one approval row, approved, task executed, no duplicate gate.
+- Added a daily briefing: full owner name, ARIA introduction, capabilities, today's agenda, upcoming days, active plans, approval gates, worker state, and optional spoken delivery once per day.
+- Added explicit project context to chat and tasks (`tasks.project_id`, migration 006), with a project selector in ARIA.
+- Replaced simulated engineering execution for inspection requests with the **real** repository inspection service: stack, commands, file count, risk notes and profile, stored on the task. If a project has no repository or credential, the task pauses with an actionable message instead of claiming success.
 - Kept the existing orchestration console below the conversation for tasks, memory and providers.
+- Added a deployable worker image (git/SSH installed), `docker-compose.yml`, encrypted backup/restore scripts, and the [Setup & Operations runbook](SETUP_AND_OPERATIONS.md).
 
 ---
 

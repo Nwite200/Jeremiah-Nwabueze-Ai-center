@@ -2,7 +2,9 @@ import { query } from '@/db/pool';
 import { CommandShell } from '@/components/CommandShell';
 import { AssistantClient } from '@/components/AssistantClient';
 import { AgentConversation } from '@/components/AgentConversation';
+import { DailyBriefingCard } from '@/components/DailyBriefingCard';
 import { listAgentMessages } from '@/lib/agent/conversation';
+import { buildDailyBriefing } from '@/lib/agent/briefing';
 import { listMemories } from '@/lib/orchestration/memory';
 import { requireShellContext } from '@/lib/shell-data';
 
@@ -11,7 +13,8 @@ export const dynamic = 'force-dynamic';
 export default async function AssistantPage() {
   const ctx = await requireShellContext();
 
-  const [messages, tasksRes, memories, providersRes, approvalsRes, workerRes] = await Promise.all([
+  const [messages, tasksRes, memories, providersRes, approvalsRes, workerRes, briefing, projectsRes] =
+    await Promise.all([
     listAgentMessages(ctx.user.id),
     query<{
       id: string;
@@ -51,6 +54,24 @@ export default async function AssistantPage() {
          WHERE event_type = 'worker_heartbeat' AND created_at > NOW() - INTERVAL '2 minutes'
        ) AS online`,
     ),
+    buildDailyBriefing(ctx.user.id),
+    query<{
+      id: string;
+      name: string;
+      slug: string;
+      repo_owner: string | null;
+      repo_name: string | null;
+    }>(
+      `SELECT p.id, p.name, p.slug, r.repo_owner, r.repo_name
+       FROM projects p
+       LEFT JOIN LATERAL (
+         SELECT repo_owner, repo_name FROM repositories
+         WHERE project_id = p.id ORDER BY created_at ASC LIMIT 1
+       ) r ON TRUE
+       WHERE p.owner_user_id = $1
+       ORDER BY p.updated_at DESC`,
+      [ctx.user.id],
+    ),
   ]);
 
   const liveProvider = providersRes.rows.find((provider) => provider.is_enabled && provider.has_secret);
@@ -62,6 +83,7 @@ export default async function AssistantPage() {
       ? `₦${ctx.budget.monthlyLimitNgn.toLocaleString('en-NG')}`
       : '₦0 policy';
   const firstName = ctx.user.fullName.split(' ')[0] ?? 'Jeremiah';
+  const fullName = briefing.fullName || ctx.user.fullName;
 
   return (
     <CommandShell
@@ -70,36 +92,19 @@ export default async function AssistantPage() {
       currentSpendNgn={ctx.budget.currentMonthSpendNgn}
       initialTheme={ctx.theme}
     >
-      <header className="agent-hero">
-        <div className="agent-hero-copy">
-          <p className="md-eyebrow">
-            <span className="md-live-dot" />
-            Executive agent
-            <span className="md-eyebrow-sep">/</span>
-            Always on
-          </p>
-          <h1 className="agent-hero-title">
-            ARIA<span>thinks, plans, executes.</span>
-          </h1>
-          <p className="agent-hero-lede">
-            {firstName}, this is your working presence: a conversational chief of staff that reads
-            the thread, routes work across the six departments, speaks the answer aloud, and stops
-            anything risky at the gate.
-          </p>
-        </div>
-        <div className="agent-hero-meta">
-          <span className="agent-hero-chip">
-            <span className="md-live-dot" />
-            {workerOnline ? 'Worker live' : 'Worker standby'}
-          </span>
-          <span className="agent-hero-chip">{providerLabel}</span>
-          <span className="agent-hero-chip">{budgetLabel}</span>
-        </div>
-      </header>
+      <DailyBriefingCard briefing={briefing} />
 
       <AgentConversation
         initialMessages={messages}
         ownerFirstName={firstName}
+        ownerFullName={fullName}
+        projects={projectsRes.rows.map((project) => ({
+          id: project.id,
+          name: project.name,
+          repo: project.repo_owner && project.repo_name
+            ? `${project.repo_owner}/${project.repo_name}`
+            : null,
+        }))}
         providerLabel={providerLabel}
         workerOnline={workerOnline}
         approvalsPending={approvalsPending}

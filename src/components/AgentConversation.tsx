@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import {
   ArrowUpRight,
   BrainCircuit,
+  FolderGit2,
   Mic,
   MicOff,
   Route,
@@ -68,6 +69,8 @@ function planSteps(meta: Record<string, unknown>): Array<{ title: string; requir
 export function AgentConversation({
   initialMessages,
   ownerFirstName,
+  ownerFullName,
+  projects,
   providerLabel,
   workerOnline,
   approvalsPending,
@@ -75,6 +78,8 @@ export function AgentConversation({
 }: {
   initialMessages: AgentChatMessage[];
   ownerFirstName: string;
+  ownerFullName: string;
+  projects: Array<{ id: string; name: string; repo: string | null }>;
   providerLabel: string;
   workerOnline: boolean;
   approvalsPending: number;
@@ -86,6 +91,7 @@ export function AgentConversation({
   const [stage, setStage] = useState(0);
   const [listening, setListening] = useState(false);
   const [voiceOut, setVoiceOut] = useState(true);
+  const [projectId, setProjectId] = useState('');
   const threadRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
 
@@ -154,7 +160,7 @@ export function AgentConversation({
       const res = await fetch('/api/agent/chat', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ message: text }),
+        body: JSON.stringify({ message: text, projectId: projectId || undefined }),
       });
       const data = await res.json();
 
@@ -285,12 +291,10 @@ export function AgentConversation({
                 <Sparkles size={18} strokeWidth={1.4} />
               </span>
               <p className="md-eyebrow">Always listening</p>
-              <h2>
-                {ownerFirstName}, I am ready.
-              </h2>
+              <h2>What should we move first?</h2>
               <p>
                 Ask me to investigate, plan, dispatch or report. I will think it through, route it
-                to the right department, hold anything risky at the gate, and always answer you.
+                to the right department, hold anything risky at your gate, and always answer you.
               </p>
             </div>
           )}
@@ -368,6 +372,32 @@ export function AgentConversation({
                 </div>
               </div>
             </div>
+          )}
+        </div>
+
+        <div className="agent-context">
+          <label className="agent-context-label" htmlFor="agent-project">
+            <FolderGit2 size={12} strokeWidth={1.5} />
+            Project context
+          </label>
+          <select
+            id="agent-project"
+            className="agent-context-select"
+            value={projectId}
+            onChange={(event) => setProjectId(event.target.value)}
+          >
+            <option value="">Auto-detect from the request</option>
+            {projects.map((project) => (
+              <option key={project.id} value={project.id}>
+                {project.name}
+                {project.repo ? ` · ${project.repo}` : ' · no repository'}
+              </option>
+            ))}
+          </select>
+          {projects.length === 0 && (
+            <a className="agent-context-link" href="/projects">
+              Link a project
+            </a>
           )}
         </div>
 

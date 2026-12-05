@@ -1,4 +1,4 @@
-import { withTransaction } from '@/db/pool';
+import { query, withTransaction } from '@/db/pool';
 import {
   interpretAndPlanCommand,
   type AgentCode,
@@ -16,6 +16,7 @@ export interface EnqueuedCommand {
   requiresApproval: boolean;
   approvalReason: string | null;
   recalledMemoryCount: number;
+  projectId: string | null;
   steps: PlannedStep[];
 }
 
@@ -27,8 +28,19 @@ export async function enqueueCommand(params: {
   ownerUserId: string;
   commandText: string;
   targetAgentCode?: AgentCode;
+  projectId?: string;
 }): Promise<EnqueuedCommand> {
   const trimmed = params.commandText.trim();
+
+  let projectId: string | null = null;
+  if (params.projectId) {
+    const owned = await query(
+      'SELECT id FROM projects WHERE id = $1 AND owner_user_id = $2 LIMIT 1',
+      [params.projectId, params.ownerUserId],
+    );
+    if (!owned.rows[0]) throw new Error('Project not found for this owner.');
+    projectId = params.projectId;
+  }
   const plan: CommandPlan = await interpretAndPlanCommand({
     ownerUserId: params.ownerUserId,
     commandText: trimmed,
@@ -44,8 +56,8 @@ export async function enqueueCommand(params: {
     const taskRes = await client.query<{ id: string; status: string; title: string }>(
       `INSERT INTO tasks (
          owner_user_id, agent_profile_id, category, title, command_text,
-         execution_plan, status, current_step
-       ) VALUES ($1, $2, $3, $4, $5, $6::jsonb, 'queued', $7)
+         execution_plan, status, current_step, project_id
+       ) VALUES ($1, $2, $3, $4, $5, $6::jsonb, 'queued', $7, $8)
        RETURNING id, status, title`,
       [
         params.ownerUserId,
@@ -55,6 +67,7 @@ export async function enqueueCommand(params: {
         trimmed,
         JSON.stringify(plan.steps),
         plan.steps[0]?.title ?? 'Queued for worker',
+        projectId,
       ],
     );
 
@@ -134,6 +147,7 @@ export async function enqueueCommand(params: {
       requiresApproval: plan.requiresApproval,
       approvalReason: plan.approvalReason,
       recalledMemoryCount: plan.recalledMemoryCount,
+      projectId,
       steps: plan.steps,
     };
   });

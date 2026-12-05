@@ -9,6 +9,7 @@ import { enqueueCommand } from '@/lib/orchestration/queue';
 
 const commandSchema = z.object({
   commandText: z.string().min(3).max(2000),
+  projectId: z.string().uuid().optional(),
   targetAgentCode: z
     .enum([
       'work-agent',
@@ -44,6 +45,7 @@ export async function POST(request: NextRequest) {
     ownerUserId: user.id,
     commandText: trimmed,
     targetAgentCode: body.targetAgentCode,
+    projectId: body.projectId,
   });
 
   await recordAuditLog({

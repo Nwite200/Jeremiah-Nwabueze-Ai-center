@@ -1,6 +1,7 @@
 import { query } from '@/db/pool';
 import { runBudgetedAIInference } from '@/lib/ai/router';
 import { enqueueCommand } from '@/lib/orchestration/queue';
+import { buildDailyBriefing } from './briefing';
 import type { AgentCode, PlannedStep } from '@/lib/orchestration/planner';
 
 export const ARIA_AGENT_CODE = 'assistant-agent';
@@ -196,19 +197,6 @@ async function getOperationalContext(ownerUserId: string): Promise<OperationalCo
   };
 }
 
-function lagosGreeting(): string {
-  const hour = Number(
-    new Intl.DateTimeFormat('en-GB', {
-      timeZone: 'Africa/Lagos',
-      hour: '2-digit',
-      hour12: false,
-    }).format(new Date()),
-  );
-  if (hour < 12) return 'Good morning';
-  if (hour < 17) return 'Good afternoon';
-  return 'Good evening';
-}
-
 function statusReply(context: OperationalContext): string {
   const lines = [
     `${context.completed} completed, ${context.active} active, ${context.awaiting} waiting at the gate${context.failed > 0 ? `, ${context.failed} failed` : ''}.`,
@@ -251,14 +239,6 @@ function capabilitiesReply(context: OperationalContext): string {
     '',
     `${context.workerOnline ? 'The core is online now.' : 'The core is in standby right now.'} Ask me for status at any point.`,
   ].join('\n');
-}
-
-function greetingReply(context: OperationalContext): string {
-  const approvals =
-    context.pendingApprovalsTotal > 0
-      ? ` You also have ${context.pendingApprovalsTotal} approval decision(s) waiting.`
-      : '';
-  return `${lagosGreeting()}, ${context.ownerFirstName}. ARIA here, and I am listening. I can think through a problem, plan it across the six departments, queue the work and report back.${approvals} What are we handling?`;
 }
 
 function planReply(params: {
@@ -324,6 +304,7 @@ export interface AgentTurnResult {
 export async function respondToOwner(params: {
   ownerUserId: string;
   message: string;
+  projectId?: string;
 }): Promise<AgentTurnResult> {
   const thread = await getOrCreateThread(params.ownerUserId);
   const context = await getOperationalContext(params.ownerUserId);
@@ -341,9 +322,11 @@ export async function respondToOwner(params: {
   if (intent) {
     let content: string;
     switch (intent) {
-      case 'greeting':
-        content = greetingReply(context);
+      case 'greeting': {
+        const briefing = await buildDailyBriefing(params.ownerUserId);
+        content = briefing.text;
         break;
+      }
       case 'thanks':
         content = `Always, ${context.ownerFirstName}. I will keep the ledger current and tell you the moment something needs your judgement.`;
         break;
@@ -372,6 +355,7 @@ export async function respondToOwner(params: {
     const enqueued = await enqueueCommand({
       ownerUserId: params.ownerUserId,
       commandText: text,
+      projectId: params.projectId,
     });
 
     const fallback = planReply({ enqueued, context });
@@ -419,6 +403,7 @@ export async function respondToOwner(params: {
         steps: enqueued.steps as PlannedStep[],
         requiresApproval: enqueued.requiresApproval,
         approvalReason: enqueued.approvalReason,
+        projectId: enqueued.projectId,
         provider: inference.usedProvider,
         model: inference.model,
         isLiveRemoteCall: inference.isLiveRemoteCall,

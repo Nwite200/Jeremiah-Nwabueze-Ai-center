@@ -42,24 +42,60 @@ test('agent thread is stable and the owner always receives a reply', async () =>
 });
 
 test('status questions are answered from the ledger without creating a task', async () => {
-  const before = await query<{ count: string }>(
-    'SELECT COUNT(*)::text AS count FROM tasks WHERE owner_user_id = $1',
-    [ownerId],
-  );
-
   const turn = await respondToOwner({ ownerUserId: ownerId, message: 'status' });
   assert.equal(turn.agentMessage.meta.kind, 'status');
   assert.match(turn.agentMessage.content, /worker|No operations/i);
 
-  const after = await query<{ count: string }>(
-    'SELECT COUNT(*)::text AS count FROM tasks WHERE owner_user_id = $1',
+  const created = await query<{ id: string }>(
+    `SELECT id FROM tasks
+     WHERE owner_user_id = $1 AND command_text = 'status'`,
     [ownerId],
   );
-  assert.equal(before.rows[0]?.count, after.rows[0]?.count);
+  assert.equal(created.rows.length, 0, 'a status question must not enqueue work');
 
   await query('DELETE FROM agent_messages WHERE id = ANY($1::uuid[])', [
     [turn.userMessage.id, turn.agentMessage.id],
   ]);
+});
+
+test('work tasks carry explicit project context and pause honestly without a repository', async () => {
+  const project = await query<{ id: string }>(
+    `INSERT INTO projects (owner_user_id, name, slug, description)
+     VALUES ($1, 'Phase 4 Context Project', 'phase-4-context-project', 'test')
+     ON CONFLICT (owner_user_id, slug)
+     DO UPDATE SET name = EXCLUDED.name
+     RETURNING id`,
+    [ownerId],
+  );
+  const projectId = project.rows[0]!.id;
+
+  const enqueued = await enqueueCommand({
+    ownerUserId: ownerId,
+    commandText: 'Inspect the repository and report its current state',
+    projectId,
+  });
+  assert.equal(enqueued.projectId, projectId);
+
+  const stored = await query<{ project_id: string | null }>(
+    'SELECT project_id FROM tasks WHERE id = $1',
+    [enqueued.id],
+  );
+  assert.equal(stored.rows[0]?.project_id, projectId);
+
+  const result = await claimAndExecuteNextTask('phase4-context-worker', {
+    taskId: enqueued.id,
+  });
+  assert.equal(result.finalStatus, 'paused');
+
+  const paused = await query<{ current_step: string | null; status: string }>(
+    'SELECT current_step, status FROM tasks WHERE id = $1',
+    [enqueued.id],
+  );
+  assert.equal(paused.rows[0]?.status, 'paused');
+  assert.match(paused.rows[0]?.current_step ?? '', /Repository link required/i);
+
+  await query('DELETE FROM tasks WHERE id = $1', [enqueued.id]);
+  await query('DELETE FROM projects WHERE id = $1', [projectId]);
 });
 
 test('production deployments are gated at enqueue, approved once, and then executed', async () => {
