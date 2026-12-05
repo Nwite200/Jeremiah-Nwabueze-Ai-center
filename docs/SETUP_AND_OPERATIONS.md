@@ -238,6 +238,18 @@ WORKER_CONCURRENCY=4 npm run worker
 - ARIA's briefing reports how many tasks are running in parallel.
 - Keep long-running build/deploy tasks within the 5-minute stale-task lease, or increase the lease before scaling concurrency further.
 
+## 6d. Video Studio
+
+`/video-studio` turns a headline and script into a 1080 × 1920 MP4.
+
+- **Frame:** rendered locally with Sharp from an SVG design system; no external image API.
+- **Motion:** FFmpeg `zoompan` + fades.
+- **Voice:** macOS `say` (Daniel) when available; on Linux it renders silent and still produces captions/text.
+- **Storage:** `public/generated/videos/<id>.mp4`; mount a persistent disk on the host so files survive deploys.
+- **Limits:** 3 renders per 5 minutes per owner, 1200-character script, 120-second render timeout.
+- **Requirements:** `ffmpeg` + `ffprobe` on the worker host; optional `say` for voice.
+- **Zero cost:** no paid video API is called.
+
 ## 7. Backups and restore
 
 Scripts are in `scripts/`.

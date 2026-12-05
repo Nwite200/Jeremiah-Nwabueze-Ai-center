@@ -17,9 +17,19 @@
  *   # roll back to a previous deployment id
  *   ... --project my-site --rollback <deployment-id>
  */
-import { promises as fs } from 'node:fs';
+import { existsSync, promises as fs } from 'node:fs';
+import { spawn } from 'node:child_process';
 import path from 'node:path';
 import JSZip from 'jszip';
+
+// Load local credentials from .env when the script is run from the repo root.
+if (existsSync('.env') && typeof process.loadEnvFile === 'function') {
+  try {
+    process.loadEnvFile('.env');
+  } catch {
+    /* ignore malformed env */
+  }
+}
 
 const API = 'https://api.cloudflare.com/client/v4';
 const args = process.argv.slice(2);
@@ -126,7 +136,13 @@ async function buildArchive(base) {
 
 async function main() {
   console.log('\nCloudflare Pages deploy');
-  const verify = await cloudflare('/user/tokens/verify');
+  let verify;
+  try {
+    verify = await cloudflare('/user/tokens/verify');
+  } catch {
+    // Account-owned tokens (cfat_…) verify under the account endpoint.
+    verify = await cloudflare(`/accounts/${accountId}/tokens/verify`);
+  }
   console.log(`  token   : ${verify.status}`);
 
   try {
@@ -162,18 +178,40 @@ async function main() {
   const archive = await buildArchive(directory);
   console.log(`  archive : ${archive.files} files · ${(archive.bytes / 1024).toFixed(1)} KB`);
 
-  const form = new FormData();
-  form.append('branch', branch);
-  form.append('file', new Blob([archive.buffer], { type: 'application/zip' }), `${project}.zip`);
+  // Wrangler owns Cloudflare's direct-upload manifest/asset protocol. Doing that
+  // by hand is version-sensitive, so we delegate only this step to the official CLI.
+  const wrangler = await runWrangler([
+    'pages',
+    'deploy',
+    directory,
+    '--project-name',
+    project,
+    '--branch',
+    branch,
+    '--commit-dirty=true',
+  ]);
 
-  const deployment = await cloudflare(
-    `/accounts/${accountId}/pages/projects/${project}/deployments`,
-    { method: 'POST', body: form },
-  );
+  if (wrangler.code !== 0) {
+    throw new Error(
+      `wrangler exited ${wrangler.code}: ${(wrangler.output || '').slice(-1200)}`,
+    );
+  }
 
-  const url = deployment.url ?? `https://${project}.pages.dev`;
-  console.log(`  deploy  : ${deployment.id}`);
+  const match = wrangler.output.match(/https:\/\/[a-z0-9.-]+\.pages\.dev/i);
+  const url = match?.[0] ?? `https://${project}.pages.dev`;
   console.log(`  url     : ${url}`);
+
+  let deploymentId = null;
+  try {
+    const deployments = await cloudflare(
+      `/accounts/${accountId}/pages/projects/${project}/deployments?per_page=10`,
+    );
+    const latest = deployments?.find((item) => item.url === url) ?? deployments?.[0];
+    deploymentId = latest?.id ?? null;
+    if (deploymentId) console.log(`  deploy  : ${deploymentId}`);
+  } catch {
+    /* rollback id is optional */
+  }
 
   let verified = false;
   for (let attempt = 1; attempt <= 6; attempt++) {
@@ -195,7 +233,34 @@ async function main() {
   }
 
   console.log(`\n✔ Deployment ready: ${url}\n`);
-  console.log(`Rollback: node scripts/cloudflare-pages.mjs --project ${project} --rollback ${deployment.id}\n`);
+  console.log(
+    `Rollback: node scripts/cloudflare-pages.mjs --project ${project} --rollback ${deploymentId ?? '<deployment-id>'}\n`,
+  );
+}
+
+function runWrangler(args) {
+  return new Promise((resolve, reject) => {
+    const child = spawn('npx', ['wrangler', ...args], {
+      env: {
+        ...process.env,
+        CI: '1',
+        WRANGLER_SEND_METRICS: 'false',
+        CLOUDFLARE_API_TOKEN: token,
+        CLOUDFLARE_ACCOUNT_ID: accountId,
+      },
+      stdio: ['ignore', 'pipe', 'pipe'],
+    });
+
+    let output = '';
+    child.stdout.on('data', (chunk) => {
+      output += chunk.toString();
+    });
+    child.stderr.on('data', (chunk) => {
+      output += chunk.toString();
+    });
+    child.on('error', reject);
+    child.on('close', (code) => resolve({ code, output }));
+  });
 }
 
 main().catch(async (error) => {

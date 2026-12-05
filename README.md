@@ -27,6 +27,7 @@ Cloud-first, hosting-independent, mobile-first Progressive Web Application (PWA)
   - Risk gating at enqueue: production deploys, destructive data, DNS and credential changes create the approval row immediately and cannot be claimed by the worker before approval
   - Parallel worker execution (`WORKER_CONCURRENCY`, default 3) with row-locked task claiming
   - Cloudflare Pages deploy/rollback tool for `*.pages.dev` staging without a domain (`scripts/cloudflare-pages.mjs`)
+  - Video Studio: local 1080×1920 MP4 rendering with FFmpeg, branded motion frames and a local voiceover (`/video-studio`)
 
 ## Operations
 

@@ -31,6 +31,7 @@ export const PRIMARY_NAV: NavItem[] = [
   { id: 'projects', label: 'My Projects', href: '/projects', group: 'engineering', icon: 'folder', phase: 3 },
   { id: 'social', label: 'Social Media', href: '/social', group: 'brand', icon: 'share', phase: 6 },
   { id: 'content-studio', label: 'Content Studio', href: '/content-studio', group: 'brand', icon: 'pen', phase: 5 },
+  { id: 'video-studio', label: 'Video Studio', href: '/video-studio', group: 'brand', icon: 'video', phase: 5 },
   { id: 'calendar', label: 'Publishing Calendar', href: '/calendar', group: 'brand', icon: 'calendar', phase: 5 },
   { id: 'meetings', label: 'Meetings', href: '/meetings', group: 'meetings', icon: 'video', phase: 8 },
   { id: 'academy', label: 'AI Academy', href: '/academy', group: 'academy', icon: 'graduation', phase: 10 },

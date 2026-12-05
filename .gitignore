@@ -21,3 +21,4 @@ npm-debug.log*
 storage/local-artifacts/
 storage/workspaces/
 coverage/
+public/generated/
