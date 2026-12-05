@@ -25,6 +25,8 @@ Cloud-first, hosting-independent, mobile-first Progressive Web Application (PWA)
   - Real repository inspection in the worker (Project Intelligence Profile from GitHub or a local workspace)
   - Every request is routed through the shared command planner and task queue
   - Risk gating at enqueue: production deploys, destructive data, DNS and credential changes create the approval row immediately and cannot be claimed by the worker before approval
+  - Parallel worker execution (`WORKER_CONCURRENCY`, default 3) with row-locked task claiming
+  - Cloudflare Pages deploy/rollback tool for `*.pages.dev` staging without a domain (`scripts/cloudflare-pages.mjs`)
 
 ## Operations
 

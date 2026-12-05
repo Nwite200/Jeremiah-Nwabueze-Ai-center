@@ -26,7 +26,13 @@ export interface DailyBriefing {
   comingUp: BriefingAgendaItem[];
   plans: BriefingPlanItem[];
   approvals: Array<{ id: string; title: string; riskLevel: string }>;
-  counts: { completed: number; active: number; awaiting: number; failed: number };
+  counts: {
+    completed: number;
+    active: number;
+    awaiting: number;
+    failed: number;
+    running: number;
+  };
   workerOnline: boolean;
   text: string;
 }
@@ -145,12 +151,19 @@ export async function buildDailyBriefing(ownerUserId: string): Promise<DailyBrie
          ORDER BY starts_at ASC LIMIT 20`,
         [ownerUserId],
       ),
-      query<{ completed: number; active: number; awaiting: number; failed: number }>(
+      query<{
+        completed: number;
+        active: number;
+        awaiting: number;
+        failed: number;
+        running: number;
+      }>(
         `SELECT
            COUNT(*) FILTER (WHERE status = 'completed')::int AS completed,
            COUNT(*) FILTER (WHERE status IN ('queued', 'planning', 'running', 'retrying', 'paused'))::int AS active,
            COUNT(*) FILTER (WHERE status = 'awaiting_approval')::int AS awaiting,
-           COUNT(*) FILTER (WHERE status = 'failed')::int AS failed
+           COUNT(*) FILTER (WHERE status = 'failed')::int AS failed,
+           COUNT(*) FILTER (WHERE status = 'running')::int AS running
          FROM tasks WHERE owner_user_id = $1`,
         [ownerUserId],
       ),
@@ -222,7 +235,13 @@ export async function buildDailyBriefing(ownerUserId: string): Promise<DailyBrie
   const agendaToday = rawAgenda.filter((item) => item.dayKey === todayKey);
   const comingUp = rawAgenda.filter((item) => item.dayKey > todayKey).slice(0, 4);
 
-  const counts = taskStatsRes.rows[0] ?? { completed: 0, active: 0, awaiting: 0, failed: 0 };
+  const counts = taskStatsRes.rows[0] ?? {
+    completed: 0,
+    active: 0,
+    awaiting: 0,
+    failed: 0,
+    running: 0,
+  };
   const plans = plansRes.rows.map((row) => ({ id: row.id, title: row.title, status: row.status }));
   const approvals = approvalsRes.rows.map((row) => ({
     id: row.id,
@@ -240,7 +259,9 @@ export async function buildDailyBriefing(ownerUserId: string): Promise<DailyBrie
 
   const planSentence = `We have ${counts.completed} completed operations, ${counts.active} active ${
     counts.active === 1 ? 'plan' : 'plans'
-  }, and ${approvals.length} approval ${approvals.length === 1 ? 'decision' : 'decisions'} waiting.`;
+  }${counts.running > 0 ? ` (${counts.running} running in parallel)` : ''}, and ${
+    approvals.length
+  } approval ${approvals.length === 1 ? 'decision' : 'decisions'} waiting.`;
 
   const focus = approvals[0]
     ? `The first decision is "${approvals[0].title}".`

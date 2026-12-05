@@ -152,6 +152,7 @@ GitHub App OAuth + webhooks; project onboarding with explicit repo/branch/hostin
 
 ### Phase D — Hosting adapters (P0)
 Common `HostingAdapter` interface; Cloudflare, cPanel UAPI, DirectAdmin, SSH/SFTP, Git; staging deploy, health verification, rollback; approval gate for production.
+**Progress:** `scripts/cloudflare-pages.mjs` creates a Pages project, uploads a build, verifies the `*.pages.dev` URL and supports rollback. Dry-run/archive validation passes locally; live upload awaits an API token/account ID. In-app connection, deployment jobs and automatic rollback are next.
 **Acceptance:** deploy a build to staging on two different providers and roll back automatically on failed health check.
 
 ### Phase E — Social publishing (P1)
@@ -189,6 +190,8 @@ Calendar/meeting OAuth, transcription, action items; email triage; course delive
 - Replaced simulated engineering execution for inspection requests with the **real** repository inspection service: stack, commands, file count, risk notes and profile, stored on the task. If a project has no repository or credential, the task pauses with an actionable message instead of claiming success.
 - Kept the existing orchestration console below the conversation for tasks, memory and providers.
 - Added a deployable worker image (git/SSH installed), `docker-compose.yml`, encrypted backup/restore scripts, and the [Setup & Operations runbook](SETUP_AND_OPERATIONS.md).
+- Added parallel worker execution with configurable slots (default 3) and verified independent concurrent tasks.
+- Added a Cloudflare Pages deploy/verify/rollback tool that works without a domain (`*.pages.dev`).
 
 ---
 

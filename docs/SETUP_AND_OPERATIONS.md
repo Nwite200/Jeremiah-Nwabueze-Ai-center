@@ -192,6 +192,52 @@ The worker image is Node 20 + git. It can clone JavaScript/TypeScript repositori
 
 ---
 
+## 6b. Deploy to Cloudflare Pages without a domain
+
+Cloudflare gives every Pages project a free `*.pages.dev` URL. You do **not** need a domain to start.
+
+1. Create a free Cloudflare account and note the **Account ID** (Workers & Pages → overview).
+2. Create an API token: **My Profile → API Tokens → Create Token → Custom** with:
+   - **Account → Cloudflare Pages: Edit**
+   - **Account → Account Settings: Read** (for account verification)
+3. Build the client site (or use its existing build output directory):
+   ```bash
+   cd /path/to/client-project
+   npm run build        # output: dist/ or out/ or build/
+   ```
+4. Deploy from the Command Centre repository:
+   ```bash
+   cd /Users/a/Jeremiah-Nwabueze-Ai-center-1
+   CLOUDFLARE_API_TOKEN=...    CLOUDFLARE_ACCOUNT_ID=...    node scripts/cloudflare-pages.mjs      --dir /path/to/client-project/dist      --project elpis-property-staging
+   ```
+   The script creates the Pages project if it does not exist, uploads a compressed archive, waits for the URL, and verifies it returns HTTP 2xx.
+5. Open the printed `https://<deployment>.<project>.pages.dev` URL.
+6. Roll back a bad deployment:
+   ```bash
+   CLOUDFLARE_API_TOKEN=... CLOUDFLARE_ACCOUNT_ID=...    node scripts/cloudflare-pages.mjs      --project elpis-property-staging      --rollback <deployment-id>
+   ```
+7. Validate the archive without uploading:
+   ```bash
+   node scripts/cloudflare-pages.mjs --dir ./dist --project elpis-property-staging --dry-run
+   ```
+
+When you later buy a domain, add it under **Pages → your project → Custom domains**; no code change is required.
+
+**Status:** the Cloudflare Pages adapter is implemented as a standalone deployment tool and has passed the local archive/dry-run checks. Live upload/rollback need your token and account ID. In-app connect/deploy buttons are the next integration step.
+
+## 6c. Parallel task execution
+
+The worker runs `WORKER_CONCURRENCY` independent slots (default **3**, range 1–8):
+
+```bash
+WORKER_CONCURRENCY=4 npm run worker
+```
+
+- Each slot claims tasks with `SELECT … FOR UPDATE SKIP LOCKED`, so two slots or two worker processes never execute the same task.
+- Multiple worker processes multiply capacity; the database remains the source of truth.
+- ARIA's briefing reports how many tasks are running in parallel.
+- Keep long-running build/deploy tasks within the 5-minute stale-task lease, or increase the lease before scaling concurrency further.
+
 ## 7. Backups and restore
 
 Scripts are in `scripts/`.

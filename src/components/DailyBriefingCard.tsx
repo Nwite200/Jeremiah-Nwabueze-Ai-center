@@ -205,6 +205,9 @@ export function DailyBriefingCard({ briefing }: { briefing: DailyBriefing }) {
             <span>
               <b>{briefing.counts.active}</b> active
             </span>
+            <span data-tone={briefing.counts.running > 0 ? 'ok' : undefined}>
+              <b>{briefing.counts.running}</b> running
+            </span>
             <span data-tone={briefing.workerOnline ? 'ok' : 'warn'}>
               <i className="md-live-dot" />
               {briefing.workerOnline ? 'worker online' : 'worker standby'}

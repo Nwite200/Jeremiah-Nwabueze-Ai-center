@@ -58,6 +58,41 @@ test('status questions are answered from the ledger without creating a task', as
   ]);
 });
 
+test('independent tasks execute in parallel without blocking each other', async () => {
+  const commands = [
+    'Prepare my meeting briefing notes for tomorrow',
+    'Summarise my reminders for today',
+    'Compile the weekly intelligence report',
+  ];
+
+  const tasks = await Promise.all(
+    commands.map((commandText) => enqueueCommand({ ownerUserId: ownerId, commandText })),
+  );
+  assert.equal(new Set(tasks.map((task) => task.id)).size, commands.length);
+
+  const results = await Promise.all(
+    tasks.map((task, index) =>
+      claimAndExecuteNextTask(`phase4-parallel-${index}`, { taskId: task.id }),
+    ),
+  );
+
+  for (const result of results) {
+    assert.equal(result.processed, true);
+    assert.equal(result.finalStatus, 'completed');
+  }
+
+  const stored = await query<{ status: string }>(
+    'SELECT status FROM tasks WHERE id = ANY($1::uuid[])',
+    [tasks.map((task) => task.id)],
+  );
+  assert.equal(stored.rows.length, commands.length);
+  assert.ok(stored.rows.every((row) => row.status === 'completed'));
+
+  await query('DELETE FROM tasks WHERE id = ANY($1::uuid[])', [
+    tasks.map((task) => task.id),
+  ]);
+});
+
 test('work tasks carry explicit project context and pause honestly without a repository', async () => {
   const project = await query<{ id: string }>(
     `INSERT INTO projects (owner_user_id, name, slug, description)

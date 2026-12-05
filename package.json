@@ -12,9 +12,11 @@
     "db:migrate": "tsx src/db/migrate.ts",
     "db:seed": "tsx src/db/seed.ts",
     "worker": "tsx src/worker/index.ts",
-    "test": "tsx --test tests/phase1.test.ts tests/phase2.test.ts tests/phase3.test.ts tests/phase4.test.ts"
+    "test": "tsx --test tests/phase1.test.ts tests/phase2.test.ts tests/phase3.test.ts tests/phase4.test.ts",
+    "deploy:cloudflare": "node scripts/cloudflare-pages.mjs"
   },
   "dependencies": {
+    "jszip": "^3.10.2",
     "lucide-react": "^0.475.0",
     "next": "^15.3.2",
     "pg": "^8.13.1",

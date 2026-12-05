@@ -10,6 +10,7 @@ x-app-environment: &app-environment
   MONTHLY_BUDGET_NGN: ${MONTHLY_BUDGET_NGN:-0}
   DEFAULT_TIMEZONE: ${DEFAULT_TIMEZONE:-Africa/Lagos}
   WORKSPACE_ROOT: /data/workspaces
+  WORKER_CONCURRENCY: ${WORKER_CONCURRENCY:-3}
   NODE_ENV: production
 
 services:
